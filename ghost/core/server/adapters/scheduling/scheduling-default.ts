@@ -1,4 +1,4 @@
-import moment from 'moment';
+import { DateTime } from 'luxon';
 import createDebug from '@tryghost/debug';
 import logging from '@tryghost/logging';
 import errors from '@tryghost/errors';
@@ -18,6 +18,16 @@ type SchedulerJob = BaseSchedulerJob & {
 };
 
 const debug = createDebug('scheduling-default');
+
+// Luxon has no lenient constructor: an undefined time means "now", while null
+// and unusable timestamps give an invalid DateTime (NaN value).
+function toDateTime(time: number): DateTime {
+  return DateTime.fromJSDate(new Date(time === undefined ? Date.now() : (time ?? NaN)));
+}
+
+function formatTime(dateTime: DateTime): string {
+  return dateTime.isValid ? dateTime.toFormat('yyyy-MM-dd HH:mm:ss') : 'Invalid date';
+}
 
 export default class SchedulingDefault extends SchedulingBase {
   // NOTE: How often should the scheduler wake up?
@@ -45,15 +55,15 @@ export default class SchedulingDefault extends SchedulingBase {
   request = request;
 
   schedule(job: SchedulerJob) {
-    const timestamp = moment(job.time).valueOf();
+    const timestamp = toDateTime(job.time).valueOf();
     let keys: string[] = [];
     const sortedJobs: Record<string, SchedulerJob[]> = {};
     const instantJob: Record<string, SchedulerJob[]> = {};
     let i = 0;
 
     // CASE: should have been already pinged or should be pinged soon
-    if (moment(timestamp).diff(moment(), 'minutes') < this.offsetInMinutes) {
-      debug('Emergency job', job.url, moment(job.time).format('YYYY-MM-DD HH:mm:ss'));
+    if (Math.trunc(toDateTime(timestamp).diffNow('minutes').minutes) < this.offsetInMinutes) {
+      debug('Emergency job', job.url, formatTime(toDateTime(job.time)));
 
       instantJob[timestamp] = [job];
       this._execute(instantJob);
@@ -65,7 +75,7 @@ export default class SchedulingDefault extends SchedulingBase {
       this.allJobs[timestamp] = [];
     }
 
-    debug('Added job', job.url, moment(job.time).format('YYYY-MM-DD HH:mm:ss'));
+    debug('Added job', job.url, formatTime(toDateTime(job.time)));
     this.allJobs[timestamp].push(job);
 
     keys = Object.keys(this.allJobs);
@@ -89,13 +99,13 @@ export default class SchedulingDefault extends SchedulingBase {
       return;
     }
 
-    const deleteKey = `${url}_${moment(time).valueOf()}`;
+    const deleteKey = `${url}_${toDateTime(time).valueOf()}`;
 
     if (!this.deletedJobs[deleteKey]) {
       this.deletedJobs[deleteKey] = [];
     }
 
-    debug('Deleted job', url, moment(time).format('YYYY-MM-DD HH:mm:ss'));
+    debug('Deleted job', url, formatTime(toDateTime(time)));
     this.deletedJobs[deleteKey].push(job);
   }
 
@@ -104,7 +114,7 @@ export default class SchedulingDefault extends SchedulingBase {
     const self = this; // eslint-disable-line @typescript-eslint/no-this-alias
 
     keys.forEach(function (timestamp) {
-      const diff = moment(Number(timestamp)).diff(moment());
+      const diff = toDateTime(Number(timestamp)).diffNow().toMillis();
 
       // NOTE: awake a little before...
       const timeout = setTimeout(function () {
@@ -115,7 +125,9 @@ export default class SchedulingDefault extends SchedulingBase {
             clearImmediate(immediate);
 
             // CASE: It's not the time yet...
-            if (moment().diff(moment(Number(timestamp))) <= self.beforePingInMs) {
+            const sinceDue = DateTime.now().diff(toDateTime(Number(timestamp))).toMillis();
+
+            if (sinceDue <= self.beforePingInMs) {
               return retry();
             }
 
@@ -125,7 +137,7 @@ export default class SchedulingDefault extends SchedulingBase {
             // CASE: each timestamp can have multiple jobs
             toExecute.forEach(function (job) {
               const { url, time } = job;
-              const deleteKey = `${url}_${moment(time).valueOf()}`;
+              const deleteKey = `${url}_${toDateTime(time).valueOf()}`;
 
               // CASE: Was the job already deleted in the meanwhile...?
               if (self.deletedJobs[deleteKey]) {
@@ -152,8 +164,8 @@ export default class SchedulingDefault extends SchedulingBase {
     debug(
       'Ping url',
       url,
-      moment().format('YYYY-MM-DD HH:mm:ss'),
-      moment(time).format('YYYY-MM-DD HH:mm:ss'),
+      formatTime(DateTime.now()),
+      formatTime(toDateTime(time)),
     );
 
     const httpMethod = job.extra ? job.extra.httpMethod : 'PUT';
@@ -172,7 +184,7 @@ export default class SchedulingDefault extends SchedulingBase {
     };
 
     // CASE: If we detect to publish a post in the past (case blog is down), we add a force flag
-    if (moment(time).isBefore(moment())) {
+    if (toDateTime(time) < DateTime.now()) {
       if (httpMethod === 'GET') {
         options.searchParams = { force: true };
       } else {
@@ -232,7 +244,9 @@ export default class SchedulingDefault extends SchedulingBase {
 
         // CASE: We stop till the offset is too big. We are only interested in jobs which need get executed soon.
         times.every((time) => {
-          if (moment(Number(time)).diff(moment(), 'minutes') <= this.offsetInMinutes) {
+          const minutesAway = toDateTime(Number(time)).diffNow('minutes').minutes;
+
+          if (Math.trunc(minutesAway) <= this.offsetInMinutes) {
             nextJobs[time] = this.allJobs[time];
             delete this.allJobs[time];
             return true;
