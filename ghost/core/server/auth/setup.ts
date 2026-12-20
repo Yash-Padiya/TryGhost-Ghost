@@ -1,7 +1,7 @@
 import errors from '@tryghost/errors';
 import tpl from '@tryghost/tpl';
 import logging from '@tryghost/logging';
-import moment from 'moment';
+import { DateTime } from 'luxon';
 import validator from '@tryghost/validator';
 import { z } from 'zod';
 import config from '../../shared/config';
@@ -250,7 +250,8 @@ async function doTiersAndNewsletter<
 }
 
 export async function doFixtures(data: SetupData) {
-  const date = moment().format('MMMM YYYY');
+  // English month name, in the process's local zone
+  const date = DateTime.now().setLocale('en').toFormat('MMMM yyyy');
 
   const values: Record<string, string> = {
     'site.title': data.userData.blogTitle,
