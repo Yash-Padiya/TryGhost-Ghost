@@ -1,6 +1,6 @@
 const _ = require('lodash');
 const fs = require('fs-extra');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const featuredImageRegex = /^(!\[]\(([^)]*?)\)\s+)(?=#)/;
 const titleRegex = /^#\s?([\w\W]*?)(?=\n)/;
 const statusRegex = /(published||draft)-/;
@@ -8,8 +8,8 @@ const dateRegex = /(\d{4}-\d{2}-\d{2})-/;
 
 // Takes a date from the filename in y-m-d-h-m form, and converts it into a Date ready to import
 const processDateTime = function (post, datetime) {
-  const format = 'YYYY-MM-DD-HH-mm';
-  datetime = moment.utc(datetime, format).valueOf();
+  const format = 'yyyy-MM-dd-HH-mm';
+  datetime = DateTime.fromFormat(datetime, format, { zone: 'utc' }).toMillis();
 
   if (post.status && post.status === 'published') {
     post.published_at = datetime;
