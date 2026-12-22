@@ -1,7 +1,7 @@
 const tpl = require('@tryghost/tpl');
 const errors = require('@tryghost/errors');
 const security = require('@tryghost/security');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 
 const settingsCache = require('../../shared/settings-cache');
 const { getLimitService } = require('../../legacy-registry/limits');
@@ -43,7 +43,7 @@ const Invite = ghostBookshelf.Model.extend(
         data.status = 'pending';
       }
 
-      data.expires = moment().add(1, 'week').valueOf();
+      data.expires = DateTime.now().plus({ weeks: 1 }).toMillis();
       data.token = security.tokens.generateFromEmail({
         email: data.email,
         expires: data.expires,
