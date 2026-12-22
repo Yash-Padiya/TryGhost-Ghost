@@ -6,7 +6,7 @@ const errors = require('@tryghost/errors');
 const { builder: f, filterError } = require('../../lib/filters');
 const pick = require('lodash/pick');
 const tpl = require('@tryghost/tpl');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 
 /**
  * @typedef {object} ILinkClickRepository
@@ -190,7 +190,7 @@ class LinkClickTrackingService {
     const bulkUpdateOptions = pick(options, ['transacting']);
     const updateData = {
       to: this.#urlUtils.absoluteToTransformReady(newRedirectUrl.href),
-      updated_at: moment().format('YYYY-MM-DD HH:mm:ss'),
+      updated_at: DateTime.now().setZone('system').toFormat('yyyy-MM-dd HH:mm:ss'),
     };
 
     return await this.#postLinkRepository.updateLinks(linkIds, updateData, bulkUpdateOptions);
