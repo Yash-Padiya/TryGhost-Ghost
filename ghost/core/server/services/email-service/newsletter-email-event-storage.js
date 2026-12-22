@@ -1,8 +1,19 @@
-const moment = require('moment-timezone');
+const { DateTime } = require('luxon');
 const { DbCount, getAffectedRows } = require('#support/database');
 const errors = require('@tryghost/errors');
 const logging = require('@tryghost/logging');
 /** @typedef {{storedDelivered: number, storedOpened: number, storedPermanentFailed: number}} StoredEventCounts */
+
+/**
+ * Formats an event timestamp as a UTC `YYYY-MM-DD HH:mm:ss` string for the database.
+ * @param {Date} timestamp
+ * @returns {string}
+ */
+function formatUtcTimestamp(timestamp) {
+  const dateTime = DateTime.fromJSDate(timestamp, { zone: 'utc' });
+  // Keep moment's output for an invalid date so stored values do not change
+  return dateTime.isValid ? dateTime.toFormat('yyyy-MM-dd HH:mm:ss') : 'Invalid date';
+}
 
 class NewsletterEmailEventStorage {
   #config;
@@ -46,7 +57,7 @@ class NewsletterEmailEventStorage {
 
     if (useBatchProcessing) {
       // Accumulate update for batch processing
-      const timestamp = moment.utc(event.timestamp).format('YYYY-MM-DD HH:mm:ss');
+      const timestamp = formatUtcTimestamp(event.timestamp);
       const existing = this.#pendingUpdates.delivered.get(event.emailRecipientId);
 
       // Keep the earliest timestamp (out-of-order protection)
@@ -63,7 +74,7 @@ class NewsletterEmailEventStorage {
           .where('id', '=', event.emailRecipientId)
           .whereNull('delivered_at')
           .update({
-            delivered_at: moment.utc(event.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+            delivered_at: formatUtcTimestamp(event.timestamp),
           }),
       );
       this.recordEventStored('delivered', rowCount);
@@ -81,7 +92,7 @@ class NewsletterEmailEventStorage {
 
     if (useBatchProcessing) {
       // Accumulate update for batch processing
-      const timestamp = moment.utc(event.timestamp).format('YYYY-MM-DD HH:mm:ss');
+      const timestamp = formatUtcTimestamp(event.timestamp);
       const existing = this.#pendingUpdates.opened.get(event.emailRecipientId);
 
       // Keep the earliest timestamp (out-of-order protection)
@@ -98,7 +109,7 @@ class NewsletterEmailEventStorage {
           .where('id', '=', event.emailRecipientId)
           .whereNull('opened_at')
           .update({
-            opened_at: moment.utc(event.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+            opened_at: formatUtcTimestamp(event.timestamp),
           }),
       );
       this.recordEventStored('opened', rowCount);
@@ -121,7 +132,7 @@ class NewsletterEmailEventStorage {
 
     if (useBatchProcessing) {
       // Accumulate update for batch processing
-      const timestamp = moment.utc(event.timestamp).format('YYYY-MM-DD HH:mm:ss');
+      const timestamp = formatUtcTimestamp(event.timestamp);
       const existing = this.#pendingUpdates.failed.get(event.emailRecipientId);
 
       // Keep the earliest timestamp (out-of-order protection)
@@ -138,7 +149,7 @@ class NewsletterEmailEventStorage {
           .where('id', '=', event.emailRecipientId)
           .whereNull('failed_at')
           .update({
-            failed_at: moment.utc(event.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+            failed_at: formatUtcTimestamp(event.timestamp),
           }),
       );
     }
