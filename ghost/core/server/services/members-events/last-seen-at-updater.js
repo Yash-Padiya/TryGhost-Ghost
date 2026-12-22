@@ -51,8 +51,8 @@ function toUtc(value) {
 function startOfDayIn(value, timezone) {
   const epochMilliseconds = toEpochMilliseconds(value);
   if (!timezone) {
-    // moment's tz() returned undefined for a missing zone, so startOf() threw; keep failing the same way
-    throw new TypeError("Cannot read properties of undefined (reading 'startOf')");
+    // moment-timezone threw for a missing zone too
+    throw new IncorrectUsageError({ message: 'The site timezone is not set' });
   }
   if (Number.isNaN(epochMilliseconds)) {
     return Number.NaN;
