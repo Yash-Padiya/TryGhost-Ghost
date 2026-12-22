@@ -116,11 +116,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/email-analytics/jobs/email-analytics-job-scheduler.ts",
-    "to": "moment"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/email-analytics/jobs/index.js",
     "to": "ghost/core/server/models/index.js"
   },
@@ -303,11 +298,6 @@
     "rule": "service-dependencies",
     "from": "ghost/core/server/services/email-service/newsletter-email-event-storage.js",
     "to": "@tryghost/logging"
-  },
-  {
-    "rule": "service-dependencies",
-    "from": "ghost/core/server/services/email-service/newsletter-email-event-storage.js",
-    "to": "moment-timezone"
   },
   {
     "rule": "service-dependencies",
