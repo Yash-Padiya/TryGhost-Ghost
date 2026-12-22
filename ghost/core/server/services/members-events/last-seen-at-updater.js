@@ -3,11 +3,61 @@ const {
   MemberCommentEvent,
   MemberLinkClickEvent,
 } = require('../../../shared/events');
-const moment = require('moment-timezone');
+const { DateTime, IANAZone } = require('luxon');
 const { IncorrectUsageError } = require('@tryghost/errors');
 const { EmailOpenedEvent } = require('../email-service/events/email-opened-event');
 const logging = require('@tryghost/logging');
 const LastSeenAtCache = require('./last-seen-at-cache');
+
+const DB_DATETIME_FORMAT = 'yyyy-MM-dd HH:mm:ss';
+
+/**
+ * Epoch milliseconds for a date-like value. undefined means now, as moment() read it.
+ * @param {Date|number|string|undefined} value
+ * @returns {number} epoch milliseconds, NaN when the value is not a valid date
+ */
+function toEpochMilliseconds(value) {
+  if (value === undefined) {
+    return Date.now();
+  }
+  return new Date(value).getTime();
+}
+
+/**
+ * @param {Date|number|string|undefined} value
+ * @returns {DateTime} the value in UTC
+ */
+function toUtc(value) {
+  return DateTime.fromMillis(toEpochMilliseconds(value), { zone: 'utc' });
+}
+
+/**
+ * Start of the day containing `value` in `timezone`, as moment.utc(value).tz(timezone).startOf('day')
+ * computed it. An unknown zone name stays UTC, as moment-timezone kept it.
+ * @param {Date|number|string|undefined} value
+ * @param {string} timezone
+ * @returns {DateTime}
+ */
+function startOfDayIn(value, timezone) {
+  const utc = toUtc(value);
+  if (!timezone) {
+    // moment's tz() returned undefined for a missing zone, so startOf() threw; keep failing the same way
+    throw new TypeError("Cannot read properties of undefined (reading 'startOf')");
+  }
+  const zone = IANAZone.isValidZone(timezone) ? timezone : 'utc';
+  return utc.setZone(zone).startOf('day');
+}
+
+/**
+ * Whether the start of `timestamp`'s day in `timezone` is after `value`, like moment's isAfter.
+ * @param {Date|number|string|undefined} timestamp
+ * @param {string} timezone
+ * @param {Date|number|string|undefined} value
+ * @returns {boolean}
+ */
+function isStartOfDayAfter(timestamp, timezone, value) {
+  return startOfDayIn(timestamp, timezone).toMillis() > toEpochMilliseconds(value);
+}
 
 /**
  * Listen for `MemberViewEvent` to update the `member.last_seen_at` timestamp
@@ -111,13 +161,10 @@ class LastSeenAtUpdater {
     // Note: we are not using Bookshelf / member repository to prevent firing webhooks + to prevent deadlock issues
     // If we would use the member repostiory, we would create a forUpdate lock when editing the member, including when fetching the member labels. Creating a possible deadlock if somewhere else we do the reverse in a transaction.
     const timezone = this._settingsCacheService.get('timezone') || 'Etc/UTC';
-    const startOfDayInSiteTimezone = moment
-      .utc(timestamp)
-      .tz(timezone)
-      .startOf('day')
-      .utc()
-      .format('YYYY-MM-DD HH:mm:ss');
-    const formattedTimestamp = moment.utc(timestamp).format('YYYY-MM-DD HH:mm:ss');
+    const startOfDayInSiteTimezone = startOfDayIn(timestamp, timezone)
+      .toUTC()
+      .toFormat(DB_DATETIME_FORMAT);
+    const formattedTimestamp = toUtc(timestamp).toFormat(DB_DATETIME_FORMAT);
     await this._db
       .knex('members')
       .where('id', '=', memberId)
@@ -153,7 +200,7 @@ class LastSeenAtUpdater {
     // This is an optimization to avoid unnecessary database queries if last_seen_at is already after the beginning of the current day
     if (
       memberLastSeenAt === null ||
-      moment(moment.utc(timestamp).tz(timezone).startOf('day')).isAfter(memberLastSeenAt)
+      isStartOfDayAfter(timestamp, timezone, memberLastSeenAt)
     ) {
       try {
         // Pre-emptively update local cache so we don't update the same member again in the same day
@@ -168,9 +215,7 @@ class LastSeenAtUpdater {
           const currentMemberLastSeenAt = currentMember.get('last_seen_at');
           if (
             currentMemberLastSeenAt === null ||
-            moment(moment.utc(timestamp).tz(timezone).startOf('day')).isAfter(
-              currentMemberLastSeenAt,
-            )
+            isStartOfDayAfter(timestamp, timezone, currentMemberLastSeenAt)
           ) {
             const memberToUpdate = await currentMember.refresh({
               transacting: trx,
@@ -178,7 +223,7 @@ class LastSeenAtUpdater {
               withRelated: ['labels', 'newsletters'],
             });
             const updatedMember = await memberToUpdate.save(
-              { last_seen_at: moment.utc(timestamp).format('YYYY-MM-DD HH:mm:ss') },
+              { last_seen_at: toUtc(timestamp).toFormat(DB_DATETIME_FORMAT) },
               { transacting: trx, patch: true, method: 'update' },
             );
             // The standard event doesn't get emitted inside the transaction, so we do it manually
@@ -215,14 +260,14 @@ class LastSeenAtUpdater {
 
     if (
       memberLastSeenAt === null ||
-      moment(moment.utc(timestamp).tz(timezone).startOf('day')).isAfter(memberLastSeenAt) ||
+      isStartOfDayAfter(timestamp, timezone, memberLastSeenAt) ||
       memberLastCommentedAt === null ||
-      moment(moment.utc(timestamp).tz(timezone).startOf('day')).isAfter(memberLastCommentedAt)
+      isStartOfDayAfter(timestamp, timezone, memberLastCommentedAt)
     ) {
       await membersApi.members.update(
         {
-          last_seen_at: moment.utc(timestamp).format('YYYY-MM-DD HH:mm:ss'),
-          last_commented_at: moment.utc(timestamp).format('YYYY-MM-DD HH:mm:ss'),
+          last_seen_at: toUtc(timestamp).toFormat(DB_DATETIME_FORMAT),
+          last_commented_at: toUtc(timestamp).toFormat(DB_DATETIME_FORMAT),
         },
         {
           id: memberId,
