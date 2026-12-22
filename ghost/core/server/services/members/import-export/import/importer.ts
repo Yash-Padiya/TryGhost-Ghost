@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import { resolveTimeZone } from '#support/time';
 import buildImportEmail, { type EmailLinks } from './completion-email';
 import { stripFormulaGuard } from '../csv';
 import { fieldValuesFromCsvRow, type CsvField } from '@tryghost/metafield-csv';
@@ -218,20 +218,26 @@ const MEMBER_LOOKUP_ATTEMPTS = 3;
 // the kernel (the label) and the deferred email (the error CSV filename).
 function buildImportLabelName(timezone: string): string {
   // An unknown zone falls back to the server's local time, as moment-timezone did.
-  const zoned = DateTime.now().setZone(timezone);
-  const local = zoned.isValid ? zoned : DateTime.now();
-  return `Import ${local.toFormat('yyyy-MM-dd HH:mm')}`;
+  const timeZone = resolveTimeZone(timezone) ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(Date.now());
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value;
+  return `Import ${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
 }
 
-// Reads a CSV date as moment did: ISO 8601 first, then the platform's Date parser.
-// Returns null when neither reads it, so the raw cell is kept as written.
-function parseCsvDate(value: string): DateTime | null {
-  const iso = DateTime.fromISO(value);
-  if (iso.isValid) {
-    return iso;
-  }
-  const fallback = DateTime.fromJSDate(new Date(value));
-  return fallback.isValid ? fallback : null;
+// Reads a CSV date as moment did: a date without a time is local midnight, anything else goes to
+// the platform's Date parser. Returns null when it cannot be read, so the raw cell is kept as written.
+function parseCsvDate(value: string): number | null {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+  const epochMilliseconds = new Date(dateOnly ? `${value.trim()}T00:00:00` : value).getTime();
+  return Number.isNaN(epochMilliseconds) ? null : epochMilliseconds;
 }
 
 function hasExpensiveColumns(rows: MemberImportRow[]): boolean {
@@ -542,8 +548,8 @@ class MembersCSVImporter<Plan> {
 
         const parsedCreatedAt = row.created_at ? parseCsvDate(row.created_at) : null;
         const createdAt =
-          parsedCreatedAt && parsedCreatedAt.toMillis() > Date.now()
-            ? DateTime.now().toJSDate()
+          parsedCreatedAt !== null && parsedCreatedAt > Date.now()
+            ? new Date()
             : row.created_at;
         // Sending trims emails, so a padded email must find the member with the trimmed one.
         const email = row.email?.trim();

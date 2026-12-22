@@ -3,13 +3,11 @@ const {
   MemberCommentEvent,
   MemberLinkClickEvent,
 } = require('../../../shared/events');
-const { DateTime, IANAZone } = require('luxon');
+const { localDateOf, resolveTimeZone, startOfLocalDay } = require('#support/time');
 const { IncorrectUsageError } = require('@tryghost/errors');
 const { EmailOpenedEvent } = require('../email-service/events/email-opened-event');
 const logging = require('@tryghost/logging');
 const LastSeenAtCache = require('./last-seen-at-cache');
-
-const DB_DATETIME_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 
 /**
  * Epoch milliseconds for a date-like value. undefined means now, as moment() read it.
@@ -24,11 +22,23 @@ function toEpochMilliseconds(value) {
 }
 
 /**
+ * Formats epoch milliseconds as a UTC `YYYY-MM-DD HH:mm:ss` string for the database.
+ * @param {number} epochMilliseconds
+ * @returns {string} 'Invalid date' for an invalid value, as moment formatted it
+ */
+function formatUtc(epochMilliseconds) {
+  if (Number.isNaN(epochMilliseconds)) {
+    return 'Invalid date';
+  }
+  return new Date(epochMilliseconds).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/**
  * @param {Date|number|string|undefined} value
- * @returns {DateTime} the value in UTC
+ * @returns {string} the value in UTC, formatted for the database
  */
 function toUtc(value) {
-  return DateTime.fromMillis(toEpochMilliseconds(value), { zone: 'utc' });
+  return formatUtc(toEpochMilliseconds(value));
 }
 
 /**
@@ -36,16 +46,19 @@ function toUtc(value) {
  * computed it. An unknown zone name stays UTC, as moment-timezone kept it.
  * @param {Date|number|string|undefined} value
  * @param {string} timezone
- * @returns {DateTime}
+ * @returns {number} epoch milliseconds, NaN when the value is not a valid date
  */
 function startOfDayIn(value, timezone) {
-  const utc = toUtc(value);
+  const epochMilliseconds = toEpochMilliseconds(value);
   if (!timezone) {
     // moment's tz() returned undefined for a missing zone, so startOf() threw; keep failing the same way
     throw new TypeError("Cannot read properties of undefined (reading 'startOf')");
   }
-  const zone = IANAZone.isValidZone(timezone) ? timezone : 'utc';
-  return utc.setZone(zone).startOf('day');
+  if (Number.isNaN(epochMilliseconds)) {
+    return Number.NaN;
+  }
+  const zone = resolveTimeZone(timezone) ?? 'UTC';
+  return startOfLocalDay(localDateOf(epochMilliseconds, zone), zone);
 }
 
 /**
@@ -56,7 +69,7 @@ function startOfDayIn(value, timezone) {
  * @returns {boolean}
  */
 function isStartOfDayAfter(timestamp, timezone, value) {
-  return startOfDayIn(timestamp, timezone).toMillis() > toEpochMilliseconds(value);
+  return startOfDayIn(timestamp, timezone) > toEpochMilliseconds(value);
 }
 
 /**
@@ -161,10 +174,8 @@ class LastSeenAtUpdater {
     // Note: we are not using Bookshelf / member repository to prevent firing webhooks + to prevent deadlock issues
     // If we would use the member repostiory, we would create a forUpdate lock when editing the member, including when fetching the member labels. Creating a possible deadlock if somewhere else we do the reverse in a transaction.
     const timezone = this._settingsCacheService.get('timezone') || 'Etc/UTC';
-    const startOfDayInSiteTimezone = startOfDayIn(timestamp, timezone)
-      .toUTC()
-      .toFormat(DB_DATETIME_FORMAT);
-    const formattedTimestamp = toUtc(timestamp).toFormat(DB_DATETIME_FORMAT);
+    const startOfDayInSiteTimezone = formatUtc(startOfDayIn(timestamp, timezone));
+    const formattedTimestamp = toUtc(timestamp);
     await this._db
       .knex('members')
       .where('id', '=', memberId)
@@ -223,7 +234,7 @@ class LastSeenAtUpdater {
               withRelated: ['labels', 'newsletters'],
             });
             const updatedMember = await memberToUpdate.save(
-              { last_seen_at: toUtc(timestamp).toFormat(DB_DATETIME_FORMAT) },
+              { last_seen_at: toUtc(timestamp) },
               { transacting: trx, patch: true, method: 'update' },
             );
             // The standard event doesn't get emitted inside the transaction, so we do it manually
@@ -266,8 +277,8 @@ class LastSeenAtUpdater {
     ) {
       await membersApi.members.update(
         {
-          last_seen_at: toUtc(timestamp).toFormat(DB_DATETIME_FORMAT),
-          last_commented_at: toUtc(timestamp).toFormat(DB_DATETIME_FORMAT),
+          last_seen_at: toUtc(timestamp),
+          last_commented_at: toUtc(timestamp),
         },
         {
           id: memberId,
