@@ -1,5 +1,5 @@
 import errors from '@tryghost/errors';
-import moment from 'moment-timezone';
+import { DateTime, IANAZone } from 'luxon';
 import { z } from 'zod';
 
 export type EntryStatsWindow = {
@@ -14,8 +14,6 @@ export type EntryStatsData = {
   entries: { date: string; count: number }[];
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const messages = {
   missingStartDate: 'date_from is required when date_to is provided.',
   reversedDateRange: 'date_from must be on or before date_to.',
@@ -24,10 +22,21 @@ const messages = {
   invalidEntryDateRange: 'Invalid automation entry date range.',
 };
 
+// Canonical IANA name for a valid zone.
+function canonicalZoneName(zone: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
+}
+
+// Calendar date (YYYY-MM-DD) of an instant in the given IANA zone.
+// 'Invalid date' is the output for an unparseable instant.
+function calendarDate(instant: DateTime, timezone: string): string {
+  return instant.setZone(timezone).toISODate() ?? 'Invalid date';
+}
+
 const timezoneSchema = z
   .string()
-  .refine((value) => !!moment.tz.zone(value), { abort: true })
-  .transform((value) => moment.tz.zone(value)!.name)
+  .refine((value) => IANAZone.isValidZone(value), { abort: true })
+  .transform((value) => canonicalZoneName(value))
   .default('UTC');
 
 export type EntryStatsOptions = {
@@ -50,7 +59,7 @@ const entryStatsOptionsSchema = z
     } else if (options.date_from && options.date_to && options.date_from > options.date_to) {
       context.addIssue({ code: 'custom', message: messages.reversedDateRange });
     }
-    const today = moment().tz(options.timezone).format('YYYY-MM-DD');
+    const today = calendarDate(DateTime.now(), options.timezone);
     if (options.date_from && options.date_from > today) {
       context.addIssue({ code: 'custom', message: messages.futureStartDate });
     }
@@ -60,7 +69,7 @@ const entryStatsOptionsSchema = z
   });
 
 function nextDate(date: string) {
-  return new Date(Date.parse(date) + DAY_MS).toISOString().slice(0, 10);
+  return DateTime.fromISO(date, { zone: 'utc' }).plus({ days: 1 }).toISODate() ?? 'Invalid date';
 }
 
 // Requests use inclusive calendar dates, like other analytics endpoints.
@@ -80,7 +89,7 @@ export function parseEntryStatsOptions(options: unknown): EntryStatsOptions {
       ? {
           window: {
             date_from: dateFrom,
-            date_to: nextDate(dateTo ?? moment().tz(timezone).format('YYYY-MM-DD')),
+            date_to: nextDate(dateTo ?? calendarDate(DateTime.now(), timezone)),
             timezone,
             bucket: 'day' as const,
           },
@@ -103,5 +112,5 @@ export function getEntryStatsWindow(
 }
 
 export function entryDate(date: string, timezone: string): string {
-  return date.includes('T') ? moment(date).tz(timezone).format('YYYY-MM-DD') : date;
+  return date.includes('T') ? calendarDate(DateTime.fromISO(date), timezone) : date;
 }
