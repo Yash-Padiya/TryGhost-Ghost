@@ -606,11 +606,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/members-events/last-seen-at-cache.js",
-    "to": "moment-timezone"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/members-events/last-seen-at-updater.js",
     "to": "@tryghost/logging"
   },
