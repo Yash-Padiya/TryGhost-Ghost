@@ -1,4 +1,4 @@
-const moment = require('moment-timezone');
+const { DateTime } = require('luxon');
 
 /**
  * A cache that stores the member ids that have been seen today. This cache is used to avoid having to query the database for the last_seen_at timestamp of a member multiple times in the same day.
@@ -88,7 +88,12 @@ class LastSeenAtCache {
    */
   _getStartOfCurrentDay() {
     const timezone = this._settingsCache.get('timezone') || 'Etc/UTC';
-    const startOfDay = moment().tz(timezone).startOf('day').utc().toISOString();
+    let now = DateTime.now().setZone(timezone);
+    if (!now.isValid) {
+      // Match moment-timezone, which kept the local time for an unknown zone
+      now = DateTime.now();
+    }
+    const startOfDay = now.startOf('day').toUTC().toISO();
     return startOfDay;
   }
 }
