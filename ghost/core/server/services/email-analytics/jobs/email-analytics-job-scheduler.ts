@@ -1,7 +1,7 @@
 import EmailAnalyticsGiftFetchLatestJob from './email-analytics-gift-fetch-latest-job';
 import EmailAnalyticsAutomationFetchLatestJob from './email-analytics-automation-fetch-latest-job';
 import EmailAnalyticsFetchLatestJob from './email-analytics-fetch-latest-job';
-import moment from 'moment';
+import { DateTime } from 'luxon';
 import type { Job, JobConstructor } from '../../jobs-service/job';
 import type { JobsService } from '../../jobs-service/jobs-service';
 import { randomFiveMinuteCron } from '../../jobs-service/cron';
@@ -32,7 +32,7 @@ type Config = { get(key: string): unknown };
 type RecurringJobClass = JobConstructor<Job, void>;
 
 function thirtyDaysAgo(): Date {
-  return moment.utc().subtract(30, 'days').toDate();
+  return DateTime.utc().minus({ days: 30 }).toJSDate();
 }
 
 export class EmailAnalyticsJobScheduler {
