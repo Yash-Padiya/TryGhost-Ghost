@@ -1,4 +1,4 @@
-import moment from 'moment-timezone';
+import { DateTime } from 'luxon';
 import buildImportEmail, { type EmailLinks } from './completion-email';
 import { stripFormulaGuard } from '../csv';
 import { fieldValuesFromCsvRow, type CsvField } from '@tryghost/metafield-csv';
@@ -217,7 +217,21 @@ const MEMBER_LOOKUP_ATTEMPTS = 3;
 // The import label members are tagged with, named for the request time. Shared by
 // the kernel (the label) and the deferred email (the error CSV filename).
 function buildImportLabelName(timezone: string): string {
-  return `Import ${moment().tz(timezone).format('YYYY-MM-DD HH:mm')}`;
+  // An unknown zone falls back to the server's local time, as moment-timezone did.
+  const zoned = DateTime.now().setZone(timezone);
+  const local = zoned.isValid ? zoned : DateTime.now();
+  return `Import ${local.toFormat('yyyy-MM-dd HH:mm')}`;
+}
+
+// Reads a CSV date as moment did: ISO 8601 first, then the platform's Date parser.
+// Returns null when neither reads it, so the raw cell is kept as written.
+function parseCsvDate(value: string): DateTime | null {
+  const iso = DateTime.fromISO(value);
+  if (iso.isValid) {
+    return iso;
+  }
+  const fallback = DateTime.fromJSDate(new Date(value));
+  return fallback.isValid ? fallback : null;
 }
 
 function hasExpensiveColumns(rows: MemberImportRow[]): boolean {
@@ -526,9 +540,10 @@ class MembersCSVImporter<Plan> {
               )
             : [];
 
+        const parsedCreatedAt = row.created_at ? parseCsvDate(row.created_at) : null;
         const createdAt =
-          row.created_at && moment(row.created_at).isAfter(moment())
-            ? moment().toDate()
+          parsedCreatedAt && parsedCreatedAt.toMillis() > Date.now()
+            ? DateTime.now().toJSDate()
             : row.created_at;
         // Sending trims emails, so a padded email must find the member with the trimmed one.
         const email = row.email?.trim();
