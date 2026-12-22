@@ -22,6 +22,35 @@ const toDateTime = function (value) {
   return DateTime.fromJSDate(new Date(value));
 };
 
+/**
+ * Resolves a wall-clock time in `zone` to an instant. Luxon's `fromObject` seeds
+ * the offset from the current time, so an ambiguous time (a fall-back overlap)
+ * would depend on today's date. Seeding with `hintOffset`, the offset the wall
+ * clock had in the previous zone, keeps the result stable. A time inside a
+ * spring-forward gap moves forward by the gap.
+ *
+ * @param {number} localMillis wall-clock time expressed as if it were UTC
+ * @param {number} hintOffset UTC offset in minutes of the previous zone
+ * @param {string} zone IANA time zone name
+ * @returns {DateTime}
+ */
+const fromWallClock = function (localMillis, hintOffset, zone) {
+  const offsetAt = (millis) => DateTime.fromMillis(millis, { zone }).offset;
+
+  let utcGuess = localMillis - hintOffset * 60000;
+  let millis = utcGuess;
+  const firstOffset = offsetAt(utcGuess);
+  if (firstOffset !== hintOffset) {
+    utcGuess -= (firstOffset - hintOffset) * 60000;
+    const secondOffset = offsetAt(utcGuess);
+    millis = secondOffset === firstOffset
+      ? utcGuess
+      : localMillis - Math.min(firstOffset, secondOffset) * 60000;
+  }
+
+  return DateTime.fromMillis(millis, { zone });
+};
+
 const onTimezoneEdited = function (settingModel, options) {
   options = options || {};
   options = _.merge({}, options, { context: { internal: true } });
@@ -61,7 +90,11 @@ const onTimezoneEdited = function (settingModel, options) {
         const publishedAt = toDateTime(post.get('published_at'));
         const wallClockInPreviousZone = publishedAt.setZone(previousTimezone);
         const newPublishedAt = wallClockInPreviousZone.isValid
-          ? DateTime.fromObject(wallClockInPreviousZone.toObject(), { zone: newTimezone })
+          ? fromWallClock(
+            wallClockInPreviousZone.toMillis() + wallClockInPreviousZone.offset * 60000,
+            wallClockInPreviousZone.offset,
+            newTimezone,
+          )
           : wallClockInPreviousZone;
 
         /**
