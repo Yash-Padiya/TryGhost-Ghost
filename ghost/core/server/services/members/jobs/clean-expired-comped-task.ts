@@ -1,9 +1,9 @@
 import type { Knex } from 'knex';
 import type { GhostLogger } from '@tryghost/logging';
+import { DateTime } from 'luxon';
 
 const ObjectId = require('bson-objectid').default;
 const { chunk: chunkArray } = require('lodash');
-const moment = require('moment');
 
 interface MemberRow {
   id: string;
@@ -62,11 +62,11 @@ async function cleanExpiredComped({
   const { deletedSubscriptionCount, updatedMemberCount, updatedMembers, now } =
     await db.knex.transaction(async (trx) => {
       const expiredCompedRows: ExpiredCompedRow[] = await trx('members_products')
-        // we need to be careful about the type here. .format() is the only
-        // thing that works across SQLite and MySQL: an ISO cutoff compares
+        // we need to be careful about the type here. The SQL-style string is the
+        // only form that works across SQLite and MySQL: an ISO cutoff compares
         // lexically against SQLite's 'YYYY-MM-DD HH:mm:ss' text and its 'T'
         // sorts above ' ', wrongly matching same-UTC-day expiries
-        .where('expiry_at', '<', moment.utc().startOf('day').format('YYYY-MM-DD HH:mm:ss'))
+        .where('expiry_at', '<', DateTime.utc().startOf('day').toFormat('yyyy-MM-dd HH:mm:ss'))
         .select('*');
 
       if (!expiredCompedRows.length) {
@@ -230,11 +230,33 @@ function normalizeDates(attributes: Record<string, unknown>): Record<string, unk
 
   for (const [key, value] of Object.entries(normalized)) {
     if (key.endsWith('_at') && value && !(value instanceof Date)) {
-      normalized[key] = moment.utc(value).toDate();
+      normalized[key] = parseUtcDate(value);
     }
   }
 
   return normalized;
+}
+
+// Reads a DB value as a UTC instant: SQLite returns 'YYYY-MM-DD HH:mm:ss' text,
+// other drivers may return ISO strings. Unparseable input yields an Invalid Date,
+// as it did before.
+function parseUtcDate(value: unknown): Date {
+  if (typeof value === 'number') {
+    return DateTime.fromMillis(value, { zone: 'utc' }).toJSDate();
+  }
+
+  const text = String(value);
+  let parsed = DateTime.fromSQL(text, { zone: 'utc' });
+
+  if (!parsed.isValid) {
+    parsed = DateTime.fromISO(text, { zone: 'utc' });
+  }
+
+  if (!parsed.isValid) {
+    parsed = DateTime.fromJSDate(new Date(text), { zone: 'utc' });
+  }
+
+  return parsed.toJSDate();
 }
 
 function isNotFoundError(err: unknown): boolean {
