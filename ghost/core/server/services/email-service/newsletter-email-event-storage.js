@@ -1,4 +1,3 @@
-const { DateTime } = require('luxon');
 const { DbCount, getAffectedRows } = require('#support/database');
 const errors = require('@tryghost/errors');
 const logging = require('@tryghost/logging');
@@ -10,9 +9,12 @@ const logging = require('@tryghost/logging');
  * @returns {string}
  */
 function formatUtcTimestamp(timestamp) {
-  const dateTime = DateTime.fromJSDate(timestamp, { zone: 'utc' });
+  const date = timestamp instanceof Date ? timestamp : new Date(Number.NaN);
   // Keep moment's output for an invalid date so stored values do not change
-  return dateTime.isValid ? dateTime.toFormat('yyyy-MM-dd HH:mm:ss') : 'Invalid date';
+  if (Number.isNaN(date.getTime())) {
+    return 'Invalid date';
+  }
+  return date.toISOString().slice(0, 19).replace('T', ' ');
 }
 
 class NewsletterEmailEventStorage {

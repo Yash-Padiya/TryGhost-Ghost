@@ -1,4 +1,4 @@
-const { DateTime } = require('luxon');
+const { localDateOf, resolveTimeZone, startOfLocalDay } = require('#support/time');
 
 /**
  * A cache that stores the member ids that have been seen today. This cache is used to avoid having to query the database for the last_seen_at timestamp of a member multiple times in the same day.
@@ -87,14 +87,12 @@ class LastSeenAtCache {
    * @returns {string} The start of the current day in the site timezone, formatted as a ISO 8601 string
    */
   _getStartOfCurrentDay() {
-    const timezone = this._settingsCache.get('timezone') || 'Etc/UTC';
-    let now = DateTime.now().setZone(timezone);
-    if (!now.isValid) {
-      // Match moment-timezone, which kept the local time for an unknown zone
-      now = DateTime.now();
-    }
-    const startOfDay = now.startOf('day').toUTC().toISO();
-    return startOfDay;
+    // An unknown zone falls back to the server's own, as moment-timezone did
+    const timezone =
+      resolveTimeZone(this._settingsCache.get('timezone') || 'Etc/UTC') ??
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const today = localDateOf(Date.now(), timezone);
+    return new Date(startOfLocalDay(today, timezone)).toISOString();
   }
 }
 
