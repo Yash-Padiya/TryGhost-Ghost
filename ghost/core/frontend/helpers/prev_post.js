@@ -8,7 +8,7 @@ const { checks } = require('../services/data');
 
 const logging = require('@tryghost/logging');
 const tpl = require('@tryghost/tpl');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 
 const messages = {
   mustBeCalledAsBlock:
@@ -17,8 +17,40 @@ const messages = {
 
 const createFrame = hbs.handlebars.createFrame;
 
+/**
+ * Parses published_at into a Luxon DateTime in the default zone (UTC, set by
+ * luxon.Settings.defaultZone in server/overrides.js). Mirrors moment(value).
+ * @param {Date|number|string|null|undefined} value
+ * @returns {DateTime}
+ */
+const toDateTime = function toDateTime(value) {
+  const input = value === undefined ? Date.now() : value;
+  const invalid = DateTime.invalid('unsupported value');
+  // Same fallback order as moment: ISO, then SQL, then native Date parsing. Other types are invalid.
+  const candidates =
+    typeof input === 'string'
+      ? [DateTime.fromISO(input), DateTime.fromSQL(input), DateTime.fromJSDate(new Date(input))]
+      : [
+          input instanceof Date || typeof input === 'number'
+            ? DateTime.fromJSDate(new Date(input))
+            : invalid,
+        ];
+  return candidates.find((candidate) => candidate.isValid) ?? invalid;
+};
+
+/**
+ * Formats published_at as 'YYYY-MM-DD HH:mm:ss' (the previous moment(value).format output),
+ * including 'Invalid date' for unparseable values.
+ * @param {Date|number|string|null|undefined} value
+ * @returns {string}
+ */
+const formatPublishedAt = function formatPublishedAt(value) {
+  const dateTime = toDateTime(value);
+  return dateTime.isValid ? dateTime.toFormat('yyyy-MM-dd HH:mm:ss') : 'Invalid date';
+};
+
 const buildApiOptions = function buildApiOptions(options, post) {
-  const publishedAt = moment(post.published_at).format('YYYY-MM-DD HH:mm:ss');
+  const publishedAt = formatPublishedAt(post.published_at);
   const slug = post.slug;
   const op = options.name === 'prev_post' ? '<=' : '>';
   const order = options.name === 'prev_post' ? 'desc' : 'asc';
