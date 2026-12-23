@@ -1,4 +1,22 @@
-const moment = require('moment-timezone');
+const { localDateOf } = require('#support/time');
+
+/**
+ * Formats a database date as a calendar date in UTC, matching moment() under
+ * Ghost's UTC default. Strings without an offset are read as UTC.
+ * @param {Date|string} value
+ * @returns {string}
+ */
+function utcDateString(value) {
+  if (value instanceof Date) {
+    return localDateOf(value.getTime(), 'UTC');
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return localDateOf(Date.parse(value), 'UTC');
+  }
+  const iso = value.replace(' ', 'T');
+  const withZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`;
+  return localDateOf(Date.parse(withZone), 'UTC');
+}
 
 class SubscriptionStatsService {
   /**
@@ -43,7 +61,7 @@ class SubscriptionStatsService {
 
       subscriptionHistoryEntries.unshift({
         ...entry,
-        date: moment(entry.date).format('YYYY-MM-DD'),
+        date: utcDateString(entry.date),
         count: countData[entry.tier][entry.cadence],
       });
 
