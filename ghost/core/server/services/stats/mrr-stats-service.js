@@ -8,8 +8,8 @@ const { startOfUtcDayAgo, utcToday } = require('./utils/date-utils');
  */
 function utcCalendarDate(value) {
   // moment reads offset-less date-times as UTC, but Date reads them as local time
-  const isOffsetlessDateTime = typeof value === 'string'
-    && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+  const isOffsetlessDateTime =
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
   const text = isOffsetlessDateTime ? `${value.replace(' ', 'T')}Z` : value;
   return new Date(text).toISOString().slice(0, 10);
 }
@@ -53,9 +53,7 @@ class MrrStatsService {
    */
   async fetchAllDeltas(dateFrom) {
     const knex = this.knex;
-    const startDate = dateFrom
-      ? `${utcCalendarDate(dateFrom)} 00:00:00`
-      : startOfUtcDayAgo(90);
+    const startDate = dateFrom ? `${utcCalendarDate(dateFrom)} 00:00:00` : startOfUtcDayAgo(90);
     const rows = await knex('members_paid_subscription_events')
       .select('currency')
       // In SQLite, DATE(created_at) would map to a string value, while DATE(created_at) would map to a JSDate object in MySQL
