@@ -1,10 +1,40 @@
 const errors = require('@tryghost/errors');
-const moment = require('moment-timezone');
+const { addDays, localDateOf, resolveTimeZone } = require('#support/time');
 
 // Import source normalization from ReferrersStatsService
 const { normalizeSource } = require('./referrers-stats-service');
 // Import centralized date utilities
 const { getDateBoundaries, applyDateFilter } = require('./utils/date-utils');
+
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Whether a value is a real YYYY-MM-DD calendar date (rejects e.g. 2024-02-30)
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isCalendarDate(value) {
+  if (typeof value !== 'string' || !CALENDAR_DATE.test(value)) {
+    return false;
+  }
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+/**
+ * The calendar date (YYYY-MM-DD) of a daily value in a timezone, or null when it has none.
+ * Calendar-date strings are taken as they are; other values are read as instants.
+ * @param {string|Date} value
+ * @param {string} timeZone - A resolved IANA timezone name
+ * @returns {string|null}
+ */
+function dateKeyOf(value, timeZone) {
+  if (typeof value === 'string' && CALENDAR_DATE.test(value)) {
+    return isCalendarDate(value) ? value : null;
+  }
+  const instant = value instanceof Date ? value.getTime() : Date.parse(String(value));
+  return Number.isNaN(instant) ? null : localDateOf(instant, timeZone);
+}
 
 /**
  * @typedef {Object} StatsServiceOptions
@@ -1199,26 +1229,32 @@ class PostsStatsService {
       return values || [];
     }
 
-    // Determine the date range
-    const rangeStart = moment.tz(startDate, timezone).startOf('day');
-    const rangeEnd = moment.tz(endDate, timezone).startOf('day');
+    // Determine the date range. Invalid dates yield an empty series.
+    const timeZone = resolveTimeZone(timezone) ?? 'UTC';
+    if (!isCalendarDate(startDate) || !isCalendarDate(endDate)) {
+      return [];
+    }
+    const rangeStart = startDate;
+    const rangeEnd = endDate;
 
     // Create a map of existing dates for quick lookup
     const valuesByDate = new Map();
     if (values && values.length > 0) {
       values.forEach((item) => {
-        const dateKey = moment.tz(item.date, timezone).startOf('day').format('YYYY-MM-DD');
-        valuesByDate.set(dateKey, item.value);
+        const dateKey = dateKeyOf(item.date, timeZone);
+        if (dateKey !== null) {
+          valuesByDate.set(dateKey, item.value);
+        }
       });
     }
 
     // Build complete time series with all dates
     const completeValues = [];
     let lastValue = startingValue; // Use provided starting value
-    const currentDate = rangeStart.clone();
+    let currentDate = rangeStart;
 
-    while (currentDate.isSameOrBefore(rangeEnd)) {
-      const dateKey = currentDate.format('YYYY-MM-DD');
+    while (currentDate <= rangeEnd) {
+      const dateKey = currentDate;
 
       if (valuesByDate.has(dateKey)) {
         // Date has an event - use the calculated value
@@ -1230,7 +1266,7 @@ class PostsStatsService {
         value: lastValue,
       });
 
-      currentDate.add(1, 'day');
+      currentDate = addDays(currentDate, 1);
     }
 
     return completeValues;
