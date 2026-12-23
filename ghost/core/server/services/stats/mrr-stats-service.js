@@ -1,5 +1,18 @@
-const moment = require('moment-timezone');
+const { addDays } = require('#support/time');
 const { startOfUtcDayAgo, utcToday } = require('./utils/date-utils');
+
+/**
+ * The UTC calendar date (YYYY-MM-DD) of a date value
+ * @param {string|Date} value
+ * @returns {string}
+ */
+function utcCalendarDate(value) {
+  // moment reads offset-less date-times as UTC, but Date reads them as local time
+  const isOffsetlessDateTime = typeof value === 'string'
+    && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+  const text = isOffsetlessDateTime ? `${value.replace(' ', 'T')}Z` : value;
+  return new Date(text).toISOString().slice(0, 10);
+}
 
 class MrrStatsService {
   /**
@@ -41,7 +54,7 @@ class MrrStatsService {
   async fetchAllDeltas(dateFrom) {
     const knex = this.knex;
     const startDate = dateFrom
-      ? moment.utc(dateFrom).startOf('day').utc().format('YYYY-MM-DD HH:mm:ss')
+      ? `${utcCalendarDate(dateFrom)} 00:00:00`
       : startOfUtcDayAgo(90);
     const rows = await knex('members_paid_subscription_events')
       .select('currency')
@@ -97,7 +110,7 @@ class MrrStatsService {
       }
 
       // Convert JSDates to YYYY-MM-DD (in UTC)
-      const date = moment(row.date).format('YYYY-MM-DD');
+      const date = utcCalendarDate(row.date);
 
       if (date > today) {
         // Skip results that are in the future for some reason
@@ -114,8 +127,7 @@ class MrrStatsService {
     }
 
     // Now also add the oldest days we have left over and do not have deltas
-    const oldestDate =
-      rows.length > 0 ? moment(rows[0].date).add(-1, 'days').format('YYYY-MM-DD') : today;
+    const oldestDate = rows.length > 0 ? addDays(utcCalendarDate(rows[0].date), -1) : today;
 
     // Note that we also need to loop the totals in reverse order because we need to unshift
     for (let i = totals.length - 1; i >= 0; i -= 1) {
