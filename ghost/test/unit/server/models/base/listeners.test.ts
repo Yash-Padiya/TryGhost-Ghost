@@ -134,7 +134,9 @@ describe('base model listeners', function () {
       assert.equal(post.attributes.status, 'scheduled');
       assert.equal(post.attributes.published_at.toISOString(), fixture.expectedPublishedAt);
       assert.equal(
-        DateTime.fromJSDate(post.attributes.published_at, { zone: fixture.newTimezone }).toFormat('yyyy-MM-dd HH:mm'),
+        DateTime.fromJSDate(post.attributes.published_at, { zone: fixture.newTimezone }).toFormat(
+          'yyyy-MM-dd HH:mm',
+        ),
         fixture.expectedLocalTime,
       );
       sinon.assert.calledOnce(transactionStub);
