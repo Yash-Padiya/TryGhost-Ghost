@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { isDeepStrictEqual } = require('node:util');
 const sinon = require('sinon');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const logging = require('@tryghost/logging');
 const testUtils = require('../../../../utils');
 const { Post } = require('../../../../../core/server/models/post');
@@ -149,7 +149,10 @@ describe('PostScheduling', function () {
         post.get('id'),
       )}/?token=${signedAdminToken}`;
 
-      assert.equal(job.time, moment(post.get('published_at')).valueOf());
+      assert.equal(
+        job.time,
+        DateTime.fromJSDate(new Date(post.get('published_at'))).toMillis(),
+      );
       assert.equal(job.url, callbackUrl);
       assert.equal(job.extra.httpMethod, 'PUT');
       assert.equal(job.extra.oldTime, null);
@@ -217,11 +220,13 @@ describe('PostScheduling', function () {
     it('changes when the publish time changes', async function () {
       // Outcome: a reschedule registers a distinct job rather than deduping
       // against the job queued for the old time.
-      const publishedAt = moment().add(1, 'day').toDate();
+      const publishedAt = DateTime.utc().plus({ days: 1 }).toJSDate();
 
       const first = await rebuildAndGetJob({ post: scheduledPost({ published_at: publishedAt }) });
       const second = await rebuildAndGetJob({
-        post: scheduledPost({ published_at: moment(publishedAt).add(1, 'hour').toDate() }),
+        post: scheduledPost({
+          published_at: DateTime.fromJSDate(publishedAt, { zone: 'utc' }).plus({ hours: 1 }).toJSDate(),
+        }),
       });
 
       assert.notEqual(first.extra.idempotencyKey, second.extra.idempotencyKey);
@@ -390,7 +395,7 @@ describe('PostScheduling', function () {
       sinon.assert.calledTwice(adapter.schedule);
       assert.deepEqual(
         adapter.schedule.args.map(([job]) => job.time),
-        valid.map((post) => moment(post.get('published_at')).valueOf()),
+        valid.map((post) => DateTime.fromJSDate(new Date(post.get('published_at'))).toMillis()),
       );
       sinon.assert.calledTwice(logError);
       assert.deepEqual(
