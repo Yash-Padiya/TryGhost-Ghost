@@ -3,7 +3,7 @@ const { assertExists } = require('../../../../utils/assertions');
 const sinon = require('sinon');
 
 const ghostVersion = require('@tryghost/version');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const Notifications = require('../../../../../core/server/services/notifications/notifications');
 const { owner } = require('../../../../utils/fixtures/context');
 
@@ -28,7 +28,7 @@ describe('Notifications Service', function () {
         notifications: [
           {
             custom: true,
-            createdAt: moment().toDate(),
+            createdAt: DateTime.now().toJSDate(),
             status: 'alert',
             type: 'info',
             dismissible: false,
