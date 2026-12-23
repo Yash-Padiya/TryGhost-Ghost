@@ -2,16 +2,25 @@ const { addDays } = require('#support/time');
 const { startOfUtcDayAgo, utcToday } = require('./utils/date-utils');
 
 /**
- * The UTC calendar date (YYYY-MM-DD) of a date value
+ * The instant of a date value. Offset-less date-times are read as UTC, as moment did.
+ * @param {string|Date} value
+ * @returns {Date} An invalid Date when the value cannot be parsed
+ */
+function utcDate(value) {
+  // Date reads offset-less date-times as local time, so mark them as UTC first
+  const isOffsetlessDateTime =
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+  const text = isOffsetlessDateTime ? `${value.replace(' ', 'T')}Z` : value;
+  return new Date(text);
+}
+
+/**
+ * The UTC calendar date (YYYY-MM-DD) of a valid date value
  * @param {string|Date} value
  * @returns {string}
  */
 function utcCalendarDate(value) {
-  // moment reads offset-less date-times as UTC, but Date reads them as local time
-  const isOffsetlessDateTime =
-    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
-  const text = isOffsetlessDateTime ? `${value.replace(' ', 'T')}Z` : value;
-  return new Date(text).toISOString().slice(0, 10);
+  return utcDate(value).toISOString().slice(0, 10);
 }
 
 class MrrStatsService {
@@ -53,6 +62,10 @@ class MrrStatsService {
    */
   async fetchAllDeltas(dateFrom) {
     const knex = this.knex;
+    if (dateFrom && Number.isNaN(utcDate(dateFrom).getTime())) {
+      // An unparseable start date matched no rows before, so return none rather than throw
+      return [];
+    }
     const startDate = dateFrom ? `${utcCalendarDate(dateFrom)} 00:00:00` : startOfUtcDayAgo(90);
     const rows = await knex('members_paid_subscription_events')
       .select('currency')
