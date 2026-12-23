@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const MrrStatsService = require('../../../../../core/server/services/stats/mrr-stats-service');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const sinon = require('sinon');
 const knex = require('knex').default;
 
@@ -13,19 +13,19 @@ describe('MrrStatsService', function () {
     let db;
 
     // Use a fixed "today" for consistent testing - set to a recent date in UTC
-    const testToday = moment.utc('2024-03-15 12:00:00');
+    const testToday = DateTime.utc(2024, 3, 15, 12, 0, 0);
 
-    // Test date constants - relative to our fixed "today" using moment for accuracy
-    const today = testToday.format('YYYY-MM-DD HH:mm:ss');
-    const tomorrow = testToday.clone().add(1, 'days').format('YYYY-MM-DD HH:mm:ss');
-    const yesterday = testToday.clone().subtract(1, 'days').format('YYYY-MM-DD HH:mm:ss');
-    const dayBeforeYesterday = testToday.clone().subtract(2, 'days').format('YYYY-MM-DD HH:mm:ss');
+    // Test date constants - relative to our fixed "today" using Luxon for accuracy
+    const today = testToday.toFormat('yyyy-MM-dd HH:mm:ss');
+    const tomorrow = testToday.plus({ days: 1 }).toFormat('yyyy-MM-dd HH:mm:ss');
+    const yesterday = testToday.minus({ days: 1 }).toFormat('yyyy-MM-dd HH:mm:ss');
+    const dayBeforeYesterday = testToday.minus({ days: 2 }).toFormat('yyyy-MM-dd HH:mm:ss');
 
     // Date-only versions for assertions (service returns YYYY-MM-DD format)
-    const todayDate = testToday.format('YYYY-MM-DD');
-    const yesterdayDate = testToday.clone().subtract(1, 'days').format('YYYY-MM-DD');
-    const dayBeforeYesterdayDate = testToday.clone().subtract(2, 'days').format('YYYY-MM-DD');
-    const twoDaysBeforeYesterdayDate = testToday.clone().subtract(3, 'days').format('YYYY-MM-DD');
+    const todayDate = testToday.toFormat('yyyy-MM-dd');
+    const yesterdayDate = testToday.minus({ days: 1 }).toFormat('yyyy-MM-dd');
+    const dayBeforeYesterdayDate = testToday.minus({ days: 2 }).toFormat('yyyy-MM-dd');
+    const twoDaysBeforeYesterdayDate = testToday.minus({ days: 3 }).toFormat('yyyy-MM-dd');
 
     // Helper functions for better test readability
 
@@ -97,7 +97,7 @@ describe('MrrStatsService', function () {
 
     beforeAll(function () {
       // Set fake timers to our test "today"
-      sinon.useFakeTimers(testToday.toDate().getTime());
+      sinon.useFakeTimers(testToday.toMillis());
     });
 
     afterAll(function () {
@@ -286,9 +286,9 @@ describe('MrrStatsService', function () {
 
     it('Excludes events older than 90 days by default', async function () {
       // Event from 100 days ago (should be excluded from default 90-day window)
-      const hundredDaysAgo = testToday.clone().subtract(100, 'days').format('YYYY-MM-DD HH:mm:ss');
+      const hundredDaysAgo = testToday.minus({ days: 100 }).toFormat('yyyy-MM-dd HH:mm:ss');
       // Event from 60 days ago (within 90-day window)
-      const sixtyDaysAgo = testToday.clone().subtract(60, 'days').format('YYYY-MM-DD HH:mm:ss');
+      const sixtyDaysAgo = testToday.minus({ days: 60 }).toFormat('yyyy-MM-dd HH:mm:ss');
 
       await addMrrEvents([
         { date: hundredDaysAgo, delta: 100 },
@@ -302,7 +302,7 @@ describe('MrrStatsService', function () {
 
       // Should start from day before recentDate (oldest event within 90 days)
       // MRR at start = current (170) - recent events (50 + 20) = 100
-      const expectedStartDate = testToday.clone().subtract(61, 'days').format('YYYY-MM-DD');
+      const expectedStartDate = testToday.minus({ days: 61 }).toFormat('yyyy-MM-dd');
       assertMrrEntry(history.data[0], expectedStartDate, 100);
 
       // Should end at today with full MRR
@@ -312,9 +312,8 @@ describe('MrrStatsService', function () {
 
     it('Includes all events when dateFrom is specified early enough', async function () {
       const oneHundredTwentyDaysAgo = testToday
-        .clone()
-        .subtract(120, 'days')
-        .format('YYYY-MM-DD HH:mm:ss');
+        .minus({ days: 120 })
+        .toFormat('yyyy-MM-dd HH:mm:ss');
 
       await addMrrEvents([
         { date: oneHundredTwentyDaysAgo, delta: 100 },
@@ -325,11 +324,11 @@ describe('MrrStatsService', function () {
       await addCurrentSubscriptions([{ mrr: 180 }]);
 
       // Request history starting before the oldest event
-      const startDate = testToday.clone().subtract(150, 'days').format('YYYY-MM-DD');
+      const startDate = testToday.minus({ days: 150 }).toFormat('yyyy-MM-dd');
       const history = await mrrStatsService.getHistory({ dateFrom: startDate });
 
       // Should start from day before first event with 0 MRR
-      const expectedFirstDate = testToday.clone().subtract(121, 'days').format('YYYY-MM-DD');
+      const expectedFirstDate = testToday.minus({ days: 121 }).toFormat('yyyy-MM-dd');
       assertMrrEntry(history.data[0], expectedFirstDate, 0);
 
       // Should show progression through all events
@@ -339,8 +338,8 @@ describe('MrrStatsService', function () {
     });
 
     it('Filters events based on custom dateFrom parameter', async function () {
-      const fourMonthsAgo = testToday.clone().subtract(120, 'days').format('YYYY-MM-DD HH:mm:ss');
-      const twoMonthsAgo = testToday.clone().subtract(60, 'days').format('YYYY-MM-DD HH:mm:ss');
+      const fourMonthsAgo = testToday.minus({ days: 120 }).toFormat('yyyy-MM-dd HH:mm:ss');
+      const twoMonthsAgo = testToday.minus({ days: 60 }).toFormat('yyyy-MM-dd HH:mm:ss');
 
       await addMrrEvents([
         { date: fourMonthsAgo, delta: 100 }, // Should be excluded
@@ -351,11 +350,11 @@ describe('MrrStatsService', function () {
       await addCurrentSubscriptions([{ mrr: 180 }]);
 
       // Only include events from 3 months ago onwards
-      const threeMonthsAgo = testToday.clone().subtract(90, 'days').format('YYYY-MM-DD');
+      const threeMonthsAgo = testToday.minus({ days: 90 }).toFormat('yyyy-MM-dd');
       const history = await mrrStatsService.getHistory({ dateFrom: threeMonthsAgo });
 
       // MRR at start = current (180) - included events (50 + 30) = 100
-      const expectedStartDate = testToday.clone().subtract(61, 'days').format('YYYY-MM-DD');
+      const expectedStartDate = testToday.minus({ days: 61 }).toFormat('yyyy-MM-dd');
       assertMrrEntry(history.data[0], expectedStartDate, 100);
 
       const lastEntry = history.data[history.data.length - 1];
@@ -363,12 +362,12 @@ describe('MrrStatsService', function () {
     });
 
     it('Includes events from exactly 90 days ago by default and excludes the day before', async function () {
-      const ninetyDaysAgo = testToday.clone().subtract(90, 'days').startOf('day');
-      const ninetyOneDaysAgo = testToday.clone().subtract(91, 'days').startOf('day');
+      const ninetyDaysAgo = testToday.minus({ days: 90 }).startOf('day');
+      const ninetyOneDaysAgo = testToday.minus({ days: 91 }).startOf('day');
 
       await addMrrEvents([
-        { date: ninetyOneDaysAgo.format('YYYY-MM-DD HH:mm:ss'), delta: 100 },
-        { date: ninetyDaysAgo.format('YYYY-MM-DD HH:mm:ss'), delta: 50 },
+        { date: ninetyOneDaysAgo.toFormat('yyyy-MM-dd HH:mm:ss'), delta: 100 },
+        { date: ninetyDaysAgo.toFormat('yyyy-MM-dd HH:mm:ss'), delta: 50 },
         { date: today, delta: 20 },
       ]);
 
@@ -379,16 +378,16 @@ describe('MrrStatsService', function () {
       // The window opens at the start of the UTC day 90 days ago, so the
       // older delta is never replayed: the baseline a day earlier keeps it.
       assert.equal(history.count, 3);
-      assertMrrEntry(history.data[0], ninetyOneDaysAgo.format('YYYY-MM-DD'), 100);
-      assertMrrEntry(history.data[1], ninetyDaysAgo.format('YYYY-MM-DD'), 150);
+      assertMrrEntry(history.data[0], ninetyOneDaysAgo.toFormat('yyyy-MM-dd'), 100);
+      assertMrrEntry(history.data[1], ninetyDaysAgo.toFormat('yyyy-MM-dd'), 150);
       assertMrrEntry(history.data[2], todayDate, 170);
     });
 
     it('Opens dateFrom at the start of its UTC day', async function () {
-      const sixtyDaysAgo = testToday.clone().subtract(60, 'days').startOf('day');
+      const sixtyDaysAgo = testToday.minus({ days: 60 }).startOf('day');
 
       await addMrrEvents([
-        { date: sixtyDaysAgo.format('YYYY-MM-DD HH:mm:ss'), delta: 50 },
+        { date: sixtyDaysAgo.toFormat('yyyy-MM-dd HH:mm:ss'), delta: 50 },
         { date: today, delta: 30 },
       ]);
 
@@ -396,16 +395,16 @@ describe('MrrStatsService', function () {
 
       // The midnight event precedes this instant but falls inside its day.
       const history = await mrrStatsService.getHistory({
-        dateFrom: sixtyDaysAgo.clone().add(12, 'hours').toISOString(),
+        dateFrom: sixtyDaysAgo.plus({ hours: 12 }).toISO(),
       });
 
       assert.equal(history.data.length, 3);
       assertMrrEntry(
         history.data[0],
-        sixtyDaysAgo.clone().subtract(1, 'days').format('YYYY-MM-DD'),
+        sixtyDaysAgo.minus({ days: 1 }).toFormat('yyyy-MM-dd'),
         0,
       );
-      assertMrrEntry(history.data[1], sixtyDaysAgo.format('YYYY-MM-DD'), 50);
+      assertMrrEntry(history.data[1], sixtyDaysAgo.toFormat('yyyy-MM-dd'), 50);
       assertMrrEntry(history.data[2], todayDate, 80);
     });
   });
