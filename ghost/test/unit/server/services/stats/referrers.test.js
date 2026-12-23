@@ -5,7 +5,8 @@ const { DateTime } = require('luxon');
 const { mockSystemTime } = require('../../../../utils/clock-utils');
 
 // Ghost sets Luxon's default zone to UTC; the explicit zone keeps this helper UTC either way.
-const toUtcDbDateTime = (isoDate) => DateTime.fromISO(isoDate, { zone: 'utc' }).toFormat('yyyy-MM-dd HH:mm:ss');
+const toUtcDbDateTime = (isoDate) =>
+  DateTime.fromISO(isoDate, { zone: 'utc' }).toFormat('yyyy-MM-dd HH:mm:ss');
 
 describe('ReferrersStatsService', function () {
   describe('getReferrerHistory', function () {
