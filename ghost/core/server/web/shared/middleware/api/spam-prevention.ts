@@ -1,7 +1,7 @@
 import errors from '@tryghost/errors';
 import logging from '@tryghost/logging';
 import tpl from '@tryghost/tpl';
-import moment from 'moment';
+import { Duration } from 'luxon';
 import { RateLimiterMemory, RateLimiterMySQL, RateLimiterSQLite } from 'rate-limiter-flexible';
 import config from '../../../../../shared/config';
 import type { SpamBlock } from '../../../../../shared/config/schema/spam';
@@ -54,8 +54,32 @@ const quotedLimits = (block: SpamBlock) => {
   };
 };
 
-/** How long a block lasts, as "10 minutes". */
-const waitText = (ms: number) => moment.duration(ms).humanize();
+// Days in a month as moment.js counted them, so the wait text rounds exactly as before
+const DAYS_PER_MONTH = 146097 / 4800;
+
+/** How long a block lasts, as "10 minutes". Same words and thresholds as moment's English humanize. */
+const waitText = (ms: number): string => {
+  const duration = Duration.fromMillis(Math.abs(ms));
+  const days = duration.as('days');
+  const seconds = Math.round(duration.as('seconds'));
+  const minutes = Math.round(duration.as('minutes'));
+  const hours = Math.round(duration.as('hours'));
+  const wholeDays = Math.round(days);
+  const months = Math.round(days / DAYS_PER_MONTH);
+  const years = Math.round(days / DAYS_PER_MONTH / 12);
+
+  if (seconds <= 44) return 'a few seconds';
+  if (minutes <= 1) return 'a minute';
+  if (minutes < 45) return `${minutes} minutes`;
+  if (hours <= 1) return 'an hour';
+  if (hours < 22) return `${hours} hours`;
+  if (wholeDays <= 1) return 'a day';
+  if (wholeDays < 26) return `${wholeDays} days`;
+  if (months <= 1) return 'a month';
+  if (months < 11) return `${months} months`;
+  if (years <= 1) return 'a year';
+  return `${years} years`;
+};
 
 const memoryFactory: LimiterFactory = (options) => new RateLimiterMemory(options);
 
