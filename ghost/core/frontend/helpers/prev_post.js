@@ -24,21 +24,14 @@ const createFrame = hbs.handlebars.createFrame;
  * @returns {DateTime}
  */
 const toDateTime = function toDateTime(value) {
-  if (value === undefined) {
-    return DateTime.now();
-  }
-  if (typeof value === 'string') {
-    // Same fallback order as moment: ISO, then SQL, then native Date parsing.
-    return (
-      [DateTime.fromISO(value), DateTime.fromSQL(value), DateTime.fromJSDate(new Date(value))].find(
-        (candidate) => candidate.isValid,
-      ) ?? DateTime.invalid('unsupported value')
-    );
-  }
-  if (value instanceof Date || typeof value === 'number') {
-    return DateTime.fromJSDate(new Date(value));
-  }
-  return DateTime.invalid('unsupported value');
+  const input = value === undefined ? Date.now() : value;
+  const invalid = DateTime.invalid('unsupported value');
+  // Same fallback order as moment: ISO, then SQL, then native Date parsing. Other types are invalid.
+  const candidates =
+    typeof input === 'string'
+      ? [DateTime.fromISO(input), DateTime.fromSQL(input), DateTime.fromJSDate(new Date(input))]
+      : [input instanceof Date || typeof input === 'number' ? DateTime.fromJSDate(new Date(input)) : invalid];
+  return candidates.find((candidate) => candidate.isValid) ?? invalid;
 };
 
 /**
