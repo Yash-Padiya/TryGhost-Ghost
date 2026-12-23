@@ -1,4 +1,4 @@
-const { addDays, getUnixTime, startOfLocalDay } = require('#support/time');
+const { addDays, getUnixTime, resolveTimeZone, startOfLocalDay } = require('#support/time');
 
 /**
  * Today's UTC calendar date
@@ -20,7 +20,22 @@ function startOfUtcDayAgo(days) {
 }
 
 /**
- * Get processed date boundaries with timezone support
+ * Runs an instant calculation and returns it as an ISO string. Returns null when
+ * the input is not a valid calendar date, so that bound is left open.
+ * @param {() => number} instant - Returns epoch milliseconds
+ * @returns {string|null}
+ */
+function isoInstantOrNull(instant) {
+  try {
+    return new Date(instant()).toISOString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Get processed date boundaries with timezone support. An unknown timezone falls
+ * back to UTC, and a date that is not a valid calendar date leaves its bound open (null).
  * @param {Object} options - Options containing date and timezone info
  * @param {string} [options.date_from] - Start date in YYYY-MM-DD format
  * @param {string} [options.date_to] - End date in YYYY-MM-DD format
@@ -28,13 +43,13 @@ function startOfUtcDayAgo(days) {
  * @returns {{dateFrom: string|null, dateTo: string|null}} Processed dates in ISO format
  */
 function getDateBoundaries(options) {
-  const timezone = options.timezone || 'UTC';
+  const timezone = resolveTimeZone(options.timezone || 'UTC') ?? 'UTC';
   const dateFrom = options.date_from
-    ? new Date(startOfLocalDay(options.date_from, timezone)).toISOString()
+    ? isoInstantOrNull(() => startOfLocalDay(options.date_from, timezone))
     : null;
   // The last millisecond of the day is one millisecond before the next day starts
   const dateTo = options.date_to
-    ? new Date(startOfLocalDay(addDays(options.date_to, 1), timezone) - 1).toISOString()
+    ? isoInstantOrNull(() => startOfLocalDay(addDays(options.date_to, 1), timezone) - 1)
     : null;
   return { dateFrom, dateTo };
 }
