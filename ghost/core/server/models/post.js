@@ -1,7 +1,7 @@
 // # Post Model
 const _ = require('lodash');
 const crypto = require('crypto');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const tpl = require('@tryghost/tpl');
 const errors = require('@tryghost/errors');
 const nql = require('@tryghost/nql');
@@ -24,6 +24,32 @@ const { filterNamesSegment } = require('../services/segments/models');
 const { segmentSlugsIn } = require('../services/segments/expansion');
 const { PostsMeta } = require('./posts-meta');
 const { alias, aliasWith, builder: f, defaultTo, enforce } = require('../lib/filters');
+
+/**
+ * Reads a published_at value as a UTC Luxon DateTime. Dates and epoch numbers are
+ * taken as-is, strings are parsed as ISO, SQL or RFC 2822 in UTC, and anything
+ * else falls back to the JS Date parser. Unreadable input gives an invalid DateTime.
+ *
+ * @param {Date|number|string} value
+ * @returns {import('luxon').DateTime}
+ */
+function toUtcDateTime(value) {
+  if (value instanceof Date || typeof value === 'number') {
+    return DateTime.fromJSDate(new Date(value), { zone: 'utc' });
+  }
+
+  if (typeof value === 'string') {
+    const opts = { zone: 'utc' };
+    const parsed = [
+      DateTime.fromISO(value, opts),
+      DateTime.fromSQL(value, opts),
+      DateTime.fromRFC2822(value, opts),
+    ].find((candidate) => candidate.isValid);
+    return parsed || DateTime.fromJSDate(new Date(value), opts);
+  }
+
+  return DateTime.invalid('unsupported value');
+}
 
 let segmentBindings;
 
@@ -662,7 +688,7 @@ Post = ghostBookshelf.Model.extend(
               message: tpl(messages.valueCannotBeBlank, { key: 'published_at' }),
             }),
           );
-        } else if (!moment(publishedAt).isValid()) {
+        } else if (!toUtcDateTime(publishedAt).isValid) {
           return Promise.reject(
             new errors.ValidationError({
               message: tpl(messages.valueCannotBeBlank, { key: 'published_at' }),
@@ -671,9 +697,10 @@ Post = ghostBookshelf.Model.extend(
           // CASE: to schedule/reschedule a post, a minimum diff of x minutes is needed (default configured is 2minutes)
         } else if (
           publishedAtHasChanged &&
-          moment(publishedAt).isBefore(
-            moment().add(config.get('times').cannotScheduleAPostBeforeInMinutes, 'minutes'),
-          ) &&
+          toUtcDateTime(publishedAt).toMillis() <
+            DateTime.utc()
+              .plus({ minutes: config.get('times').cannotScheduleAPostBeforeInMinutes })
+              .toMillis() &&
           !options.importing &&
           (!options.context || !options.context.internal)
         ) {
@@ -693,7 +720,9 @@ Post = ghostBookshelf.Model.extend(
       // touches to the post
       const isScheduled = newStatus === 'scheduled';
       const isUpdate = options.method === 'update';
-      const isWithin2Minutes = publishedAt && moment(publishedAt).diff(moment(), 'minutes') <= 2;
+      const isWithin2Minutes =
+        publishedAt &&
+        Math.trunc(toUtcDateTime(publishedAt).diff(DateTime.utc(), 'minutes').minutes) <= 2;
       const isNotImporting = !options.importing;
       const isNotMigrating = !options.migrating;
 
