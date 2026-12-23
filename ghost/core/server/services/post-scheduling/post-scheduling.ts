@@ -41,7 +41,8 @@ function toEpochMilliseconds(value: unknown): number {
     return Number.NaN;
   }
   if (typeof value === 'string') {
-    const isoWithoutOffset = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?$/.exec(value);
+    const isoWithoutOffset =
+      /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?$/.exec(value);
     if (isoWithoutOffset) {
       return new Date(`${isoWithoutOffset[1]}T${isoWithoutOffset[2] ?? '00:00'}Z`).getTime();
     }
