@@ -43,9 +43,10 @@ const fromWallClock = function (localMillis, hintOffset, zone) {
   if (firstOffset !== hintOffset) {
     utcGuess -= (firstOffset - hintOffset) * 60000;
     const secondOffset = offsetAt(utcGuess);
-    millis = secondOffset === firstOffset
-      ? utcGuess
-      : localMillis - Math.min(firstOffset, secondOffset) * 60000;
+    millis =
+      secondOffset === firstOffset
+        ? utcGuess
+        : localMillis - Math.min(firstOffset, secondOffset) * 60000;
   }
 
   return DateTime.fromMillis(millis, { zone });
@@ -91,10 +92,10 @@ const onTimezoneEdited = function (settingModel, options) {
         const wallClockInPreviousZone = publishedAt.setZone(previousTimezone);
         const newPublishedAt = wallClockInPreviousZone.isValid
           ? fromWallClock(
-            wallClockInPreviousZone.toMillis() + wallClockInPreviousZone.offset * 60000,
-            wallClockInPreviousZone.offset,
-            newTimezone,
-          )
+              wallClockInPreviousZone.toMillis() + wallClockInPreviousZone.offset * 60000,
+              wallClockInPreviousZone.offset,
+              newTimezone,
+            )
           : wallClockInPreviousZone;
 
         /**
