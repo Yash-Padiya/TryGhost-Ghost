@@ -149,10 +149,7 @@ describe('PostScheduling', function () {
         post.get('id'),
       )}/?token=${signedAdminToken}`;
 
-      assert.equal(
-        job.time,
-        DateTime.fromJSDate(new Date(post.get('published_at'))).toMillis(),
-      );
+      assert.equal(job.time, DateTime.fromJSDate(new Date(post.get('published_at'))).toMillis());
       assert.equal(job.url, callbackUrl);
       assert.equal(job.extra.httpMethod, 'PUT');
       assert.equal(job.extra.oldTime, null);
@@ -225,7 +222,9 @@ describe('PostScheduling', function () {
       const first = await rebuildAndGetJob({ post: scheduledPost({ published_at: publishedAt }) });
       const second = await rebuildAndGetJob({
         post: scheduledPost({
-          published_at: DateTime.fromJSDate(publishedAt, { zone: 'utc' }).plus({ hours: 1 }).toJSDate(),
+          published_at: DateTime.fromJSDate(publishedAt, { zone: 'utc' })
+            .plus({ hours: 1 })
+            .toJSDate(),
         }),
       });
 
