@@ -719,7 +719,9 @@ describe('Importer', function () {
       assert.equal(result.data.posts[0].title, 'test-1');
       assert.equal(result.data.posts[0].created_at, 1418990400000);
       assert.equal(
-        DateTime.fromMillis(result.data.posts[0].created_at, { zone: 'utc' }).toFormat('dd MM yy HH:mm'),
+        DateTime.fromMillis(result.data.posts[0].created_at, { zone: 'utc' }).toFormat(
+          'dd MM yy HH:mm',
+        ),
         '19 12 14 12:00',
       );
       assert(!('image' in result.data.posts[0]));
@@ -780,7 +782,9 @@ describe('Importer', function () {
       assert.equal(result.data.posts[0].title, 'Welcome to Ghost');
       assert.equal(result.data.posts[0].published_at, 1418990400000);
       assert.equal(
-        DateTime.fromMillis(result.data.posts[0].published_at, { zone: 'utc' }).toFormat('dd MM yy HH:mm'),
+        DateTime.fromMillis(result.data.posts[0].published_at, { zone: 'utc' }).toFormat(
+          'dd MM yy HH:mm',
+        ),
         '19 12 14 12:00',
       );
       assert(!('image' in result.data.posts[0]));
@@ -832,7 +836,9 @@ describe('Importer', function () {
       assert.equal(result.data.posts[one].title, 'Welcome to Ghost');
       assert.equal(result.data.posts[one].published_at, 1418990400000);
       assert.equal(
-        DateTime.fromMillis(result.data.posts[one].published_at, { zone: 'utc' }).toFormat('dd MM yy HH:mm'),
+        DateTime.fromMillis(result.data.posts[one].published_at, { zone: 'utc' }).toFormat(
+          'dd MM yy HH:mm',
+        ),
         '19 12 14 12:00',
       );
       assert(!('image' in result.data.posts[one]));
