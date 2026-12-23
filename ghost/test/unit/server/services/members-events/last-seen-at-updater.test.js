@@ -211,7 +211,9 @@ describe('LastSeenAtUpdater', function () {
         }),
       );
       await DomainEvents.allSettled();
-      assert(updater.updateLastSeenAtWithoutKnownLastSeen.calledOnceWithExactly('1', now.toJSDate()));
+      assert(
+        updater.updateLastSeenAtWithoutKnownLastSeen.calledOnceWithExactly('1', now.toJSDate()),
+      );
       sinon.assert.calledOnce(db.update);
     });
 
@@ -340,7 +342,9 @@ describe('LastSeenAtUpdater', function () {
     describe('Disable via config', function () {
       it('MemberLinkClickEvent should not be fired when disabled', async function () {
         const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
-        const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', { zone: 'utc' }).toJSDate();
+        const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', {
+          zone: 'utc',
+        }).toJSDate();
         const stub = sinon.stub().resolves();
         const settingsCache = sinon.stub();
         settingsCache.returns('Europe/Brussels'); // Default return for other settings
@@ -389,7 +393,9 @@ describe('LastSeenAtUpdater', function () {
 
       it('MemberLinkClickEvent should be fired when enabled/empty', async function () {
         const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
-        const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', { zone: 'utc' }).toJSDate();
+        const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', {
+          zone: 'utc',
+        }).toJSDate();
         const stub = sinon.stub().resolves();
         const settingsCache = sinon.stub();
         settingsCache.returns('Europe/Brussels'); // Default return for other settings
