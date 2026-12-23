@@ -69,7 +69,8 @@ const memberFilterTransforms = [neverWithheld, segmentsWhileEnabled];
 
 // Aggregate rows carry `DATE(created_at)`: a Date on MySQL, a 'YYYY-MM-DD' string on SQLite.
 // Both are read as UTC, the zone Ghost sets for luxon (ghost/core/server/overrides.js).
-const formatDay = (value) => DateTime.fromJSDate(new Date(value), { zone: 'UTC' }).toFormat('yyyy-MM-dd');
+const formatDay = (value) =>
+  DateTime.fromJSDate(new Date(value), { zone: 'UTC' }).toFormat('yyyy-MM-dd');
 
 /** @type {import('@tryghost/api-framework').Controller} */
 const controller = {
