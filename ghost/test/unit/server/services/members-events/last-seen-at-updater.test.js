@@ -8,7 +8,7 @@ const {
   MemberSubscribeEvent,
   MemberLinkClickEvent,
 } = require('../../../../../core/shared/events');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const {
   EmailOpenedEvent,
 } = require('../../../../../core/server/services/email-service/events/email-opened-event');
@@ -49,8 +49,8 @@ describe('LastSeenAtUpdater', function () {
 
   describe('subscribe', function () {
     it('Calls updateLastSeenAt on MemberPageViewEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T23:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T23:00:00Z', { zone: 'utc' }).toISO();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -73,15 +73,15 @@ describe('LastSeenAtUpdater', function () {
       DomainEvents.dispatch(
         MemberPageViewEvent.create(
           { memberId: '1', memberLastSeenAt: previousLastSeen, url: '/' },
-          now.toDate(),
+          now.toJSDate(),
         ),
       );
-      assert(updater.updateLastSeenAt.calledOnceWithExactly('1', previousLastSeen, now.toDate()));
+      assert(updater.updateLastSeenAt.calledOnceWithExactly('1', previousLastSeen, now.toJSDate()));
     });
 
     it('Catches errors in updateLastSeenAt on MemberPageViewEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T23:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T23:00:00Z', { zone: 'utc' }).toISO();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -104,15 +104,15 @@ describe('LastSeenAtUpdater', function () {
       DomainEvents.dispatch(
         MemberPageViewEvent.create(
           { memberId: '1', memberLastSeenAt: previousLastSeen, url: '/' },
-          now.toDate(),
+          now.toJSDate(),
         ),
       );
       assert(true, 'The LastSeenAtUpdater should catch errors in updateLastSeenAt');
     });
 
     it('Calls updateLastSeenAt on MemberLinkClickEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T23:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T23:00:00Z', { zone: 'utc' }).toISO();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -135,15 +135,15 @@ describe('LastSeenAtUpdater', function () {
       DomainEvents.dispatch(
         MemberLinkClickEvent.create(
           { memberId: '1', memberLastSeenAt: previousLastSeen, url: '/' },
-          now.toDate(),
+          now.toJSDate(),
         ),
       );
-      assert(updater.updateLastSeenAt.calledOnceWithExactly('1', previousLastSeen, now.toDate()));
+      assert(updater.updateLastSeenAt.calledOnceWithExactly('1', previousLastSeen, now.toJSDate()));
     });
 
     it('Catches errors in updateLastSeenAt on MemberLinkClickEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T23:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T23:00:00Z', { zone: 'utc' }).toISO();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -166,14 +166,14 @@ describe('LastSeenAtUpdater', function () {
       DomainEvents.dispatch(
         MemberLinkClickEvent.create(
           { memberId: '1', memberLastSeenAt: previousLastSeen, url: '/' },
-          now.toDate(),
+          now.toJSDate(),
         ),
       );
       assert(true, 'The LastSeenAtUpdater should catch errors in updateLastSeenAt');
     });
 
     it('Calls updateLastSeenAtWithoutKnownLastSeen on EmailOpenedEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const db = {
         knex() {
@@ -207,16 +207,16 @@ describe('LastSeenAtUpdater', function () {
           memberId: '1',
           emailRecipientId: '1',
           emailId: '1',
-          timestamp: now.toDate(),
+          timestamp: now.toJSDate(),
         }),
       );
       await DomainEvents.allSettled();
-      assert(updater.updateLastSeenAtWithoutKnownLastSeen.calledOnceWithExactly('1', now.toDate()));
+      assert(updater.updateLastSeenAtWithoutKnownLastSeen.calledOnceWithExactly('1', now.toJSDate()));
       sinon.assert.calledOnce(db.update);
     });
 
     it('Catches errors in updateLastSeenAtWithoutKnownLastSeen on EmailOpenedEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const db = {
         knex() {
@@ -249,7 +249,7 @@ describe('LastSeenAtUpdater', function () {
           memberId: '1',
           emailRecipientId: '1',
           emailId: '1',
-          timestamp: now.toDate(),
+          timestamp: now.toJSDate(),
         }),
       );
       await DomainEvents.allSettled();
@@ -260,7 +260,7 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it('Calls updateLastCommentedAt on MemberCommentEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -280,12 +280,12 @@ describe('LastSeenAtUpdater', function () {
       });
       updater.subscribe(DomainEvents);
       sinon.stub(updater, 'updateLastCommentedAt');
-      DomainEvents.dispatch(MemberCommentEvent.create({ memberId: '1' }, now.toDate()));
-      assert(updater.updateLastCommentedAt.calledOnceWithExactly('1', now.toDate()));
+      DomainEvents.dispatch(MemberCommentEvent.create({ memberId: '1' }, now.toJSDate()));
+      assert(updater.updateLastCommentedAt.calledOnceWithExactly('1', now.toJSDate()));
     });
 
     it('Catches errors in updateLastCommentedAt on MemberCommentEvents', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -305,7 +305,7 @@ describe('LastSeenAtUpdater', function () {
       });
       updater.subscribe(DomainEvents);
       sinon.stub(updater, 'updateLastCommentedAt').throws('Error');
-      DomainEvents.dispatch(MemberCommentEvent.create({ memberId: '1' }, now.toDate()));
+      DomainEvents.dispatch(MemberCommentEvent.create({ memberId: '1' }, now.toJSDate()));
       assert(true, 'The LastSeenAtUpdater should catch errors in updateLastCommentedAt');
     });
 
@@ -339,8 +339,8 @@ describe('LastSeenAtUpdater', function () {
 
     describe('Disable via config', function () {
       it('MemberLinkClickEvent should not be fired when disabled', async function () {
-        const now = moment.utc('2022-02-28T18:00:00Z');
-        const previousLastSeen = moment.utc('2022-02-27T22:59:00Z').toDate();
+        const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+        const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', { zone: 'utc' }).toJSDate();
         const stub = sinon.stub().resolves();
         const settingsCache = sinon.stub();
         settingsCache.returns('Europe/Brussels'); // Default return for other settings
@@ -378,7 +378,7 @@ describe('LastSeenAtUpdater', function () {
         DomainEvents.dispatch(
           MemberLinkClickEvent.create(
             { memberId: '1', memberLastSeenAt: previousLastSeen, url: '/' },
-            now.toDate(),
+            now.toJSDate(),
           ),
         );
         assert(
@@ -388,8 +388,8 @@ describe('LastSeenAtUpdater', function () {
       });
 
       it('MemberLinkClickEvent should be fired when enabled/empty', async function () {
-        const now = moment.utc('2022-02-28T18:00:00Z');
-        const previousLastSeen = moment.utc('2022-02-27T22:59:00Z').toDate();
+        const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+        const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', { zone: 'utc' }).toJSDate();
         const stub = sinon.stub().resolves();
         const settingsCache = sinon.stub();
         settingsCache.returns('Europe/Brussels'); // Default return for other settings
@@ -422,7 +422,7 @@ describe('LastSeenAtUpdater', function () {
         DomainEvents.dispatch(
           MemberLinkClickEvent.create(
             { memberId: '1', memberLastSeenAt: previousLastSeen, url: '/' },
-            now.toDate(),
+            now.toJSDate(),
           ),
         );
         assert(
@@ -435,8 +435,8 @@ describe('LastSeenAtUpdater', function () {
 
   describe('updateLastSeenAt', function () {
     it('works correctly on another timezone (not updating last_seen_at)', async function () {
-      const now = moment('2022-02-28T04:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T20:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T04:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T20:00:00Z', { zone: 'utc' }).toISO();
       const transactionStub = sinon.stub().callsFake((callback) => {
         return callback();
       });
@@ -463,7 +463,7 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastSeenAt('1', previousLastSeen, now.toDate());
+      await updater.updateLastSeenAt('1', previousLastSeen, now.toJSDate());
       assert(
         saveStub.notCalled,
         'The LastSeenAtUpdater should attempt a member update when the new timestamp is within the same day in the publication timezone.',
@@ -471,8 +471,8 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it('works correctly on another timezone (updating last_seen_at)', async function () {
-      const now = moment('2022-02-28T04:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T20:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T04:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T20:00:00Z', { zone: 'utc' }).toISO();
       const transactionStub = sinon.stub().callsFake((callback) => {
         return callback();
       });
@@ -500,10 +500,10 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastSeenAt('1', previousLastSeen, now.toDate());
+      await updater.updateLastSeenAt('1', previousLastSeen, now.toJSDate());
       assert(
         saveStub.calledOnceWithExactly(
-          sinon.match({ last_seen_at: now.tz('utc').format('YYYY-MM-DD HH:mm:ss') }),
+          sinon.match({ last_seen_at: now.setZone('utc').toFormat('yyyy-MM-dd HH:mm:ss') }),
           sinon.match({ transacting: sinon.match.any, patch: true, method: 'update' }),
         ),
         'The LastSeenAtUpdater should attempt a member update with the current date.',
@@ -511,8 +511,8 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it("Doesn't update when last_seen_at is too recent", async function () {
-      const now = moment('2022-02-28T18:00:00Z');
-      const previousLastSeen = moment('2022-02-28T00:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-28T00:00:00Z', { zone: 'utc' }).toISO();
       const saveStub = sinon.stub().resolves();
       const getStub = sinon.stub().resolves({ get: () => previousLastSeen, save: saveStub });
       const transactionStub = sinon.stub().callsFake((callback) => {
@@ -539,7 +539,7 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastSeenAt('1', previousLastSeen, now.toDate());
+      await updater.updateLastSeenAt('1', previousLastSeen, now.toJSDate());
       assert(
         saveStub.notCalled,
         "The LastSeenAtUpdater should't update a member when the previous last_seen_at is close to the event timestamp.",
@@ -547,7 +547,7 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it('avoids a race condition when updating last_seen_at', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
       const saveStub = sinon.stub().resolves();
       const refreshStub = sinon.stub().resolves({ save: saveStub });
       const settingsCache = sinon.stub().returns('Europe/Brussels');
@@ -558,8 +558,8 @@ describe('LastSeenAtUpdater', function () {
       getStub.onFirstCall().resolves({ get: () => null, save: saveStub, refresh: refreshStub });
       getStub
         .onSecondCall()
-        .resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
-      getStub.resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
+        .resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
+      getStub.resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
       const updater = new LastSeenAtUpdater({
         services: {
           settingsCache: {
@@ -582,10 +582,10 @@ describe('LastSeenAtUpdater', function () {
       });
       sinon.stub(events, 'emit');
       await Promise.all([
-        updater.updateLastSeenAt('1', null, now.toDate()),
-        updater.updateLastSeenAt('1', null, now.toDate()),
-        updater.updateLastSeenAt('1', null, now.toDate()),
-        updater.updateLastSeenAt('1', null, now.toDate()),
+        updater.updateLastSeenAt('1', null, now.toJSDate()),
+        updater.updateLastSeenAt('1', null, now.toJSDate()),
+        updater.updateLastSeenAt('1', null, now.toJSDate()),
+        updater.updateLastSeenAt('1', null, now.toJSDate()),
       ]);
       assert(
         saveStub.calledOnce,
@@ -593,7 +593,7 @@ describe('LastSeenAtUpdater', function () {
       );
       assert(
         saveStub.calledOnceWithExactly(
-          sinon.match({ last_seen_at: now.tz('utc').format('YYYY-MM-DD HH:mm:ss') }),
+          sinon.match({ last_seen_at: now.setZone('utc').toFormat('yyyy-MM-dd HH:mm:ss') }),
           sinon.match({ transacting: undefined, patch: true, method: 'update' }),
         ),
         'The LastSeenAtUpdater should attempt a member update with the current date.',
@@ -608,8 +608,8 @@ describe('LastSeenAtUpdater', function () {
 
   describe('cachedUpdateLastSeenAt', function () {
     it('calls updateLastSeenAt if the member has not been seen today', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
-      const clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const clock = sinon.useFakeTimers(now.toJSDate());
       const saveStub = sinon.stub().resolves();
       const refreshStub = sinon.stub().resolves({ save: saveStub });
       const settingsCache = sinon.stub().returns('Europe/Brussels');
@@ -620,8 +620,8 @@ describe('LastSeenAtUpdater', function () {
       getStub.onFirstCall().resolves({ get: () => null, save: saveStub, refresh: refreshStub });
       getStub
         .onSecondCall()
-        .resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
-      getStub.resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
+        .resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
+      getStub.resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
       const updater = new LastSeenAtUpdater({
         services: {
           settingsCache: {
@@ -644,15 +644,15 @@ describe('LastSeenAtUpdater', function () {
       });
       sinon.stub(events, 'emit');
       sinon.stub(updater, 'updateLastSeenAt');
-      await updater.cachedUpdateLastSeenAt('1', now.toDate(), now.toDate());
-      assert(updater.updateLastSeenAt.calledOnceWithExactly('1', now.toDate(), now.toDate()));
+      await updater.cachedUpdateLastSeenAt('1', now.toJSDate(), now.toJSDate());
+      assert(updater.updateLastSeenAt.calledOnceWithExactly('1', now.toJSDate(), now.toJSDate()));
       clock.restore();
     });
 
     it('only calls updateLastSeenAt once per day per member', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
-      const previousLastSeen = moment.utc('2022-02-26T00:00:00Z').toDate();
-      const clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-26T00:00:00Z', { zone: 'utc' }).toJSDate();
+      const clock = sinon.useFakeTimers(now.toJSDate());
       const saveStub = sinon.stub().resolves();
       const refreshStub = sinon.stub().resolves({ save: saveStub });
       const settingsCache = sinon.stub().returns('Europe/Brussels');
@@ -663,8 +663,8 @@ describe('LastSeenAtUpdater', function () {
       getStub.onFirstCall().resolves({ get: () => null, save: saveStub, refresh: refreshStub });
       getStub
         .onSecondCall()
-        .resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
-      getStub.resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
+        .resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
+      getStub.resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
       const updater = new LastSeenAtUpdater({
         services: {
           settingsCache: {
@@ -688,10 +688,10 @@ describe('LastSeenAtUpdater', function () {
       sinon.stub(events, 'emit');
       sinon.spy(updater, 'updateLastSeenAt');
       await Promise.all([
-        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toDate()),
-        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toDate()),
-        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toDate()),
-        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toDate()),
+        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toJSDate()),
+        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toJSDate()),
+        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toJSDate()),
+        updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toJSDate()),
       ]);
       assert(
         updater.updateLastSeenAt.calledOnce,
@@ -701,9 +701,9 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it('calls updateLastSeenAt again if it fails the first time', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
-      const previousLastSeen = moment.utc('2022-02-26T00:00:00Z').toDate();
-      const clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-26T00:00:00Z', { zone: 'utc' }).toJSDate();
+      const clock = sinon.useFakeTimers(now.toJSDate());
       const saveStub = sinon.stub().resolves();
       const refreshStub = sinon.stub().resolves({ save: saveStub });
       const settingsCache = sinon.stub().returns('Europe/Brussels');
@@ -720,8 +720,8 @@ describe('LastSeenAtUpdater', function () {
       getStub.onFirstCall().resolves({ get: () => null, save: saveStub, refresh: refreshStub });
       getStub
         .onSecondCall()
-        .resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
-      getStub.resolves({ get: () => now.toDate(), save: saveStub, refresh: refreshStub });
+        .resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
+      getStub.resolves({ get: () => now.toJSDate(), save: saveStub, refresh: refreshStub });
       const updater = new LastSeenAtUpdater({
         services: {
           settingsCache: {
@@ -744,8 +744,8 @@ describe('LastSeenAtUpdater', function () {
       });
       sinon.stub(events, 'emit');
       sinon.spy(updater, 'updateLastSeenAt');
-      assert.rejects(updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toDate()));
-      await updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toDate());
+      assert.rejects(updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toJSDate()));
+      await updater.cachedUpdateLastSeenAt('1', previousLastSeen, now.toJSDate());
       assert(
         updater.updateLastSeenAt.calledTwice,
         'The LastSeenAtUpdater should attempt to update a member again if the first update fails.',
@@ -756,8 +756,8 @@ describe('LastSeenAtUpdater', function () {
 
   describe('updateLastCommentedAt', function () {
     it('works correctly on another timezone (not updating last_commented_at)', async function () {
-      const now = moment('2022-02-28T04:00:00Z').utc();
-      const previousLastSeen = moment('2022-02-27T20:00:00Z').toISOString();
+      const now = DateTime.fromISO('2022-02-28T04:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T20:00:00Z', { zone: 'utc' }).toISO();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Asia/Bangkok');
       const updater = new LastSeenAtUpdater({
@@ -783,7 +783,7 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastCommentedAt('1', now.toDate());
+      await updater.updateLastCommentedAt('1', now.toJSDate());
       assert(
         stub.notCalled,
         'The LastSeenAtUpdater should attempt a member update when the new timestamp is within the same day in the publication timezone.',
@@ -791,8 +791,8 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it("Doesn't update when last_commented_at is too recent", async function () {
-      const now = moment('2022-02-28T18:00:00Z');
-      const previousLastSeen = moment('2022-02-28T00:00:00Z').toDate();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-28T00:00:00Z', { zone: 'utc' }).toJSDate();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
       const updater = new LastSeenAtUpdater({
@@ -818,13 +818,13 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastCommentedAt('1', now.toDate());
+      await updater.updateLastCommentedAt('1', now.toJSDate());
       assert(stub.notCalled, "The LastSeenAtUpdater should't update a member");
     });
 
     it('Does not update when last_commented_at is same date in timezone', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
-      const previousLastSeen = moment.utc('2022-02-27T23:59:00Z').toDate();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T23:59:00Z', { zone: 'utc' }).toJSDate();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Europe/Brussels');
       const updater = new LastSeenAtUpdater({
@@ -850,13 +850,13 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastCommentedAt('1', now.toDate());
+      await updater.updateLastCommentedAt('1', now.toJSDate());
       assert(stub.notCalled, "The LastSeenAtUpdater should't update a member.");
     });
 
     it('Does update when last_commented_at is different date', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
-      const previousLastSeen = moment.utc('2022-02-27T22:59:00Z').toDate();
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      const previousLastSeen = DateTime.fromISO('2022-02-27T22:59:00Z', { zone: 'utc' }).toJSDate();
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Europe/Brussels');
       const updater = new LastSeenAtUpdater({
@@ -882,14 +882,14 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastCommentedAt('1', now.toDate());
+      await updater.updateLastCommentedAt('1', now.toJSDate());
       assert(stub.calledOnce, 'The LastSeenAtUpdater should attempt a member update');
 
       assert(
         stub.calledOnceWithExactly(
           {
-            last_seen_at: now.tz('utc').format('YYYY-MM-DD HH:mm:ss'),
-            last_commented_at: now.tz('utc').format('YYYY-MM-DD HH:mm:ss'),
+            last_seen_at: now.setZone('utc').toFormat('yyyy-MM-dd HH:mm:ss'),
+            last_commented_at: now.setZone('utc').toFormat('yyyy-MM-dd HH:mm:ss'),
           },
           {
             id: '1',
@@ -900,7 +900,7 @@ describe('LastSeenAtUpdater', function () {
     });
 
     it('Does update when last_commented_at is null', async function () {
-      const now = moment.utc('2022-02-28T18:00:00Z');
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
       const previousLastSeen = null;
       const stub = sinon.stub().resolves();
       const settingsCache = sinon.stub().returns('Etc/UTC');
@@ -927,14 +927,14 @@ describe('LastSeenAtUpdater', function () {
         },
         events,
       });
-      await updater.updateLastCommentedAt('1', now.toDate());
+      await updater.updateLastCommentedAt('1', now.toJSDate());
       assert(stub.calledOnce, 'The LastSeenAtUpdater should attempt a member update');
 
       assert(
         stub.calledOnceWithExactly(
           {
-            last_seen_at: now.tz('utc').format('YYYY-MM-DD HH:mm:ss'),
-            last_commented_at: now.tz('utc').format('YYYY-MM-DD HH:mm:ss'),
+            last_seen_at: now.setZone('utc').toFormat('yyyy-MM-dd HH:mm:ss'),
+            last_commented_at: now.setZone('utc').toFormat('yyyy-MM-dd HH:mm:ss'),
           },
           {
             id: '1',
