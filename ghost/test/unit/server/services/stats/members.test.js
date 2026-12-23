@@ -1,7 +1,7 @@
 const MembersStatsService = require('../../../../../core/server/services/stats/members-stats-service');
 const knex = require('knex').default;
 const assert = require('node:assert/strict');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const sinon = require('sinon');
 
 describe('MembersStatsService', function () {
@@ -43,10 +43,10 @@ describe('MembersStatsService', function () {
     let clock;
 
     beforeAll(function () {
-      todayDate = moment.utc(today).toDate();
-      tomorrowDate = moment.utc(tomorrow).toDate();
-      yesterdayDate = moment.utc(yesterday).toDate();
-      dayBeforeYesterdayDate = moment.utc(dayBeforeYesterday).toDate();
+      todayDate = DateTime.fromISO(today, { zone: 'utc' }).toJSDate();
+      tomorrowDate = DateTime.fromISO(tomorrow, { zone: 'utc' }).toJSDate();
+      yesterdayDate = DateTime.fromISO(yesterday, { zone: 'utc' }).toJSDate();
+      dayBeforeYesterdayDate = DateTime.fromISO(dayBeforeYesterday, { zone: 'utc' }).toJSDate();
       clock = sinon.useFakeTimers(todayDate.getTime());
     });
 
@@ -493,8 +493,8 @@ describe('MembersStatsService', function () {
 
     it('Returns complete range with forward-filled gaps', async function () {
       // Simple test: create events with a 1-day gap to verify forward-filling
-      const threeDaysAgoDate = moment.utc().subtract(3, 'days').toDate();
-      const oneDayAgoDate = moment.utc().subtract(1, 'days').toDate();
+      const threeDaysAgoDate = DateTime.utc().minus({ days: 3 }).toJSDate();
+      const oneDayAgoDate = DateTime.utc().minus({ days: 1 }).toJSDate();
 
       events = [
         {
@@ -524,7 +524,7 @@ describe('MembersStatsService', function () {
       await setupDB();
 
       // Test with 2 days ago as start date (this has no events)
-      const startDate = moment.utc().subtract(2, 'days').format('YYYY-MM-DD');
+      const startDate = DateTime.utc().minus({ days: 2 }).toFormat('yyyy-MM-dd');
       const { data: results } = await membersStatsService.getCountHistory({
         startDate,
       });
@@ -535,15 +535,15 @@ describe('MembersStatsService', function () {
       // Verify all dates are present (no gaps)
       const dates = results.map((r) => r.date).sort();
       const expectedDates = [
-        moment.utc().subtract(2, 'days').format('YYYY-MM-DD'), // start date (gap day)
-        moment.utc().subtract(1, 'days').format('YYYY-MM-DD'), // has event
-        moment.utc().format('YYYY-MM-DD'), // today
+        DateTime.utc().minus({ days: 2 }).toFormat('yyyy-MM-dd'), // start date (gap day)
+        DateTime.utc().minus({ days: 1 }).toFormat('yyyy-MM-dd'), // has event
+        DateTime.utc().toFormat('yyyy-MM-dd'), // today
       ].sort();
       assert.deepEqual(dates, expectedDates);
 
       // Verify the gap day (2 days ago) has forward-filled data
       const gapDay = results.find(
-        (r) => r.date === moment.utc().subtract(2, 'days').format('YYYY-MM-DD'),
+        (r) => r.date === DateTime.utc().minus({ days: 2 }).toFormat('yyyy-MM-dd'),
       );
       assert.ok(gapDay);
       assert.equal(gapDay.paid_subscribed, 0); // No events on this day
@@ -602,16 +602,16 @@ describe('MembersStatsService', function () {
     });
 
     it('Includes events from exactly 91 days ago and excludes older ones by default', async function () {
-      const ninetyOneDaysAgo = moment.utc(today).subtract(91, 'days');
-      const ninetyTwoDaysAgo = moment.utc(today).subtract(92, 'days');
+      const ninetyOneDaysAgo = DateTime.fromISO(today, { zone: 'utc' }).minus({ days: 91 });
+      const ninetyTwoDaysAgo = DateTime.fromISO(today, { zone: 'utc' }).minus({ days: 92 });
       // Midday, so a window that forgot the start of the day would miss the
       // midnight event inserted below. That row uses the database's own
       // datetime format so the comparison with the window's start is exact.
-      clock.setSystemTime(moment.utc(today).add(12, 'hours').valueOf());
+      clock.setSystemTime(DateTime.fromISO(today, { zone: 'utc' }).plus({ hours: 12 }).toMillis());
       try {
         events = [
           {
-            date: ninetyTwoDaysAgo.toDate(),
+            date: ninetyTwoDaysAgo.toJSDate(),
             paid_subscribed: 1,
             paid_canceled: 0,
             free_delta: 0,
@@ -634,7 +634,7 @@ describe('MembersStatsService', function () {
         await db('members_status_events').insert({
           from_status: null,
           to_status: 'free',
-          created_at: `${ninetyOneDaysAgo.format('YYYY-MM-DD')} 00:00:00`,
+          created_at: `${ninetyOneDaysAgo.toFormat('yyyy-MM-dd')} 00:00:00`,
         });
 
         const { data: results } = await membersStatsService.getCountHistory();
@@ -643,7 +643,7 @@ describe('MembersStatsService', function () {
         // older paid signup is never replayed and the baseline keeps paid at 1.
         assert.deepEqual(results, [
           {
-            date: ninetyTwoDaysAgo.format('YYYY-MM-DD'),
+            date: ninetyTwoDaysAgo.toFormat('yyyy-MM-dd'),
             paid: 1,
             free: 0,
             comped: 0,
@@ -652,7 +652,7 @@ describe('MembersStatsService', function () {
             paid_canceled: 0,
           },
           {
-            date: ninetyOneDaysAgo.format('YYYY-MM-DD'),
+            date: ninetyOneDaysAgo.toFormat('yyyy-MM-dd'),
             paid: 1,
             free: 1,
             comped: 0,
