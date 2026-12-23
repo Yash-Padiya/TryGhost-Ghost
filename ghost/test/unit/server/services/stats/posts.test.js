@@ -1,6 +1,6 @@
 const knex = require('knex').default;
 const assert = require('node:assert/strict');
-const moment = require('moment-timezone');
+const { DateTime } = require('luxon');
 const PostsStatsService = require('../../../../../core/server/services/stats/posts-stats-service');
 const { createLoggingFake } = require('../../../../utils/logging-utils');
 const urlUtils = require('../../../../../core/shared/url-utils').default;
@@ -98,7 +98,7 @@ describe('PostsStatsService', function () {
       attribution_url: `/${postId.replace(type, `${type}-`)}/`,
       referrer_source: referrerSource,
       referrer_url: referrerSource ? `https://${referrerSource}` : null,
-      created_at: moment(createdAt).utc().toISOString(),
+      created_at: DateTime.fromJSDate(createdAt, { zone: 'utc' }).toISO(),
       source: 'member',
     });
   }
@@ -128,7 +128,7 @@ describe('PostsStatsService', function () {
       attribution_url: `/${postId.replace(type, `${type}-`)}/`,
       referrer_source: referrerSource,
       referrer_url: referrerSource ? `https://${referrerSource}` : null,
-      created_at: moment(createdAt).utc().toISOString(),
+      created_at: DateTime.fromJSDate(createdAt, { zone: 'utc' }).toISO(),
     });
 
     await db('members_paid_subscription_events').insert({
@@ -136,7 +136,7 @@ describe('PostsStatsService', function () {
       member_id: memberId,
       subscription_id: subscriptionId,
       mrr_delta: mrr,
-      created_at: moment(createdAt).utc().toISOString(),
+      created_at: DateTime.fromJSDate(createdAt, { zone: 'utc' }).toISO(),
     });
   }
 
@@ -208,7 +208,7 @@ describe('PostsStatsService', function () {
       id: clickEventId,
       member_id: memberId,
       redirect_id: redirectId,
-      created_at: moment(createdAt).utc().toISOString(),
+      created_at: DateTime.fromJSDate(createdAt, { zone: 'utc' }).toISO(),
     });
   }
 
@@ -845,8 +845,8 @@ describe('PostsStatsService', function () {
       await _createFreeSignupEvent('post2', 'member_future', 'referrer_future', thirtyDaysAgo);
 
       const lastFifteenDaysResult = await service.getTopPosts({
-        date_from: moment(fifteenDaysAgo).format('YYYY-MM-DD'),
-        date_to: moment().format('YYYY-MM-DD'),
+        date_from: DateTime.fromJSDate(fifteenDaysAgo).toFormat('yyyy-MM-dd'),
+        date_to: DateTime.now().toFormat('yyyy-MM-dd'),
         timezone: 'UTC',
       });
 
@@ -861,8 +861,8 @@ describe('PostsStatsService', function () {
 
       // Test filtering to include both dates
       const lastThirtyDaysResult = await service.getTopPosts({
-        date_from: moment(sixtyDaysAgo).format('YYYY-MM-DD'),
-        date_to: moment().format('YYYY-MM-DD'),
+        date_from: DateTime.fromJSDate(sixtyDaysAgo).toFormat('yyyy-MM-dd'),
+        date_to: DateTime.now().toFormat('yyyy-MM-dd'),
         timezone: 'UTC',
       });
 
@@ -1107,8 +1107,8 @@ describe('PostsStatsService', function () {
       await _createFreeSignupEvent('post1', 'member_future', 'referrer_future', thirtyDaysAgo);
 
       const lastFifteenDaysResult = await service.getReferrersForPost('post1', {
-        date_from: moment(fifteenDaysAgo).format('YYYY-MM-DD'),
-        date_to: moment().format('YYYY-MM-DD'),
+        date_from: DateTime.fromJSDate(fifteenDaysAgo).toFormat('yyyy-MM-dd'),
+        date_to: DateTime.now().toFormat('yyyy-MM-dd'),
         timezone: 'UTC',
       });
 
@@ -1119,8 +1119,8 @@ describe('PostsStatsService', function () {
 
       // Test filtering to include both dates
       const lastThirtyDaysResult = await service.getReferrersForPost('post1', {
-        date_from: moment(sixtyDaysAgo).format('YYYY-MM-DD'),
-        date_to: moment().format('YYYY-MM-DD'),
+        date_from: DateTime.fromJSDate(sixtyDaysAgo).toFormat('yyyy-MM-dd'),
+        date_to: DateTime.now().toFormat('yyyy-MM-dd'),
         timezone: 'UTC',
       });
 
