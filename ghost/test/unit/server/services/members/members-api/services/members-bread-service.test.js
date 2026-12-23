@@ -6,10 +6,11 @@ const { DateTime } = require('luxon');
 
 // The service returns moment objects. Fixtures match them by instant (epoch millis),
 // which is the value callers rely on, without importing moment into this file.
-const momentAt = (date) => sinon.match(
-  (actual) => actual?.valueOf() === DateTime.fromJSDate(date).toMillis(),
-  `moment at ${date.toISOString()}`
-);
+const momentAt = (date) =>
+  sinon.match(
+    (actual) => actual?.valueOf() === DateTime.fromJSDate(date).toMillis(),
+    `moment at ${date.toISOString()}`,
+  );
 
 // The custom fields service is a required dependency: boot constructs it before
 // the members service, so the members service is never without one. Fixtures build
