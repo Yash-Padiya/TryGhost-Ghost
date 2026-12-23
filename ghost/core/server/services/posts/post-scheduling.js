@@ -42,7 +42,7 @@ const toEpochMilliseconds = (value) => {
  * Whole minutes from now until the instant, truncated toward zero; negative when
  * the instant is in the past.
  */
-const minutesFromNow = epochMilliseconds => Math.trunc((epochMilliseconds - Date.now()) / 60000);
+const minutesFromNow = (epochMilliseconds) => Math.trunc((epochMilliseconds - Date.now()) / 60000);
 
 /**
  * ISO 8601 string with milliseconds and a +00:00 offset, or null when invalid.
