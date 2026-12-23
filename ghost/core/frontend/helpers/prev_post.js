@@ -8,7 +8,7 @@ const { checks } = require('../services/data');
 
 const logging = require('@tryghost/logging');
 const tpl = require('@tryghost/tpl');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 
 const messages = {
   mustBeCalledAsBlock:
@@ -17,8 +17,40 @@ const messages = {
 
 const createFrame = hbs.handlebars.createFrame;
 
+/**
+ * Formats a post's published_at as 'YYYY-MM-DD HH:mm:ss' in the default zone
+ * (UTC, set by luxon.Settings.defaultZone in server/overrides.js).
+ * Mirrors the previous moment(value).format(...) behaviour, including its
+ * 'Invalid date' output for unparseable values and 'now' for undefined.
+ * @param {Date|number|string|null|undefined} value
+ * @returns {string}
+ */
+const formatPublishedAt = function formatPublishedAt(value) {
+  let dateTime;
+
+  if (value === undefined) {
+    dateTime = DateTime.now();
+  } else if (value instanceof Date) {
+    dateTime = DateTime.fromJSDate(value);
+  } else if (typeof value === 'number') {
+    dateTime = DateTime.fromMillis(value);
+  } else if (typeof value === 'string') {
+    dateTime = DateTime.fromISO(value);
+    if (!dateTime.isValid) {
+      dateTime = DateTime.fromSQL(value);
+    }
+    if (!dateTime.isValid) {
+      dateTime = DateTime.fromJSDate(new Date(value));
+    }
+  } else {
+    dateTime = DateTime.invalid('unsupported value');
+  }
+
+  return dateTime.isValid ? dateTime.toFormat('yyyy-MM-dd HH:mm:ss') : 'Invalid date';
+};
+
 const buildApiOptions = function buildApiOptions(options, post) {
-  const publishedAt = moment(post.published_at).format('YYYY-MM-DD HH:mm:ss');
+  const publishedAt = formatPublishedAt(post.published_at);
   const slug = post.slug;
   const op = options.name === 'prev_post' ? '<=' : '>';
   const order = options.name === 'prev_post' ? 'desc' : 'asc';
