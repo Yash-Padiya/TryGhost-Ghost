@@ -1,9 +1,11 @@
 const knex = require('knex').default;
 const assert = require('node:assert/strict');
-const moment = require('moment-timezone');
 const ReferrersStatsService = require('../../../../../core/server/services/stats/referrers-stats-service');
 const { DateTime } = require('luxon');
 const { mockSystemTime } = require('../../../../utils/clock-utils');
+
+// Ghost sets Luxon's default zone to UTC; the explicit zone keeps this helper UTC either way.
+const toUtcDbDateTime = (isoDate) => DateTime.fromISO(isoDate, { zone: 'utc' }).toFormat('yyyy-MM-dd HH:mm:ss');
 
 describe('ReferrersStatsService', function () {
   describe('getReferrerHistory', function () {
@@ -263,8 +265,8 @@ describe('ReferrersStatsService', function () {
     });
 
     it('should properly deduplicate members who converted from free to paid', async function () {
-      const testDate = moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss');
-      const febDate = moment('2024-02-15').utc().format('YYYY-MM-DD HH:mm:ss');
+      const testDate = toUtcDbDateTime('2024-01-15');
+      const febDate = toUtcDbDateTime('2024-02-15');
 
       // Insert 3 member signups for Google
       await db('members_created_events').insert([
@@ -333,7 +335,7 @@ describe('ReferrersStatsService', function () {
     });
 
     it('should aggregate MRR data correctly', async function () {
-      const testDate = moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss');
+      const testDate = toUtcDbDateTime('2024-01-15');
 
       // Insert paid conversions
       await db('members_subscription_created_events').insert([
@@ -386,22 +388,22 @@ describe('ReferrersStatsService', function () {
         {
           member_id: 'jan_1',
           referrer_source: 'Google',
-          created_at: moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss'),
+          created_at: toUtcDbDateTime('2024-01-15'),
         },
         {
           member_id: 'jan_2',
           referrer_source: 'Google',
-          created_at: moment('2024-01-20').utc().format('YYYY-MM-DD HH:mm:ss'),
+          created_at: toUtcDbDateTime('2024-01-20'),
         },
         {
           member_id: 'feb_1',
           referrer_source: 'Google',
-          created_at: moment('2024-02-15').utc().format('YYYY-MM-DD HH:mm:ss'),
+          created_at: toUtcDbDateTime('2024-02-15'),
         },
         {
           member_id: 'feb_2',
           referrer_source: 'Google',
-          created_at: moment('2024-02-20').utc().format('YYYY-MM-DD HH:mm:ss'),
+          created_at: toUtcDbDateTime('2024-02-20'),
         },
       ]);
 
@@ -424,7 +426,7 @@ describe('ReferrersStatsService', function () {
     });
 
     it('should handle Direct traffic normalization', async function () {
-      const testDate = moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss');
+      const testDate = toUtcDbDateTime('2024-01-15');
 
       await db('members_created_events').insert([
         { member_id: 'direct_1', referrer_source: null, created_at: testDate },
@@ -448,7 +450,7 @@ describe('ReferrersStatsService', function () {
     });
 
     it('should sort results correctly', async function () {
-      const testDate = moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss');
+      const testDate = toUtcDbDateTime('2024-01-15');
 
       await db('members_created_events').insert([
         // Twitter: 3 signups
@@ -491,7 +493,7 @@ describe('ReferrersStatsService', function () {
     });
 
     it('should respect limit parameter', async function () {
-      const testDate = moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss');
+      const testDate = toUtcDbDateTime('2024-01-15');
 
       // Insert signups for multiple sources
       const sources = ['Google', 'Twitter', 'Facebook', 'Reddit', 'LinkedIn'];
@@ -521,7 +523,7 @@ describe('ReferrersStatsService', function () {
         {
           member_id: 'member_1',
           referrer_source: 'Google',
-          created_at: moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss'),
+          created_at: toUtcDbDateTime('2024-01-15'),
         },
       ]);
 
@@ -532,7 +534,7 @@ describe('ReferrersStatsService', function () {
           member_id: 'member_1',
           subscription_id: 'sub_1',
           referrer_source: 'Google',
-          created_at: moment('2024-02-15').utc().format('YYYY-MM-DD HH:mm:ss'),
+          created_at: toUtcDbDateTime('2024-02-15'),
         },
       ]);
 
@@ -564,7 +566,7 @@ describe('ReferrersStatsService', function () {
     });
 
     it('should handle members who sign up and convert with different sources', async function () {
-      const testDate = moment('2024-01-15').utc().format('YYYY-MM-DD HH:mm:ss');
+      const testDate = toUtcDbDateTime('2024-01-15');
 
       // Member signs up via Google
       await db('members_created_events').insert([
