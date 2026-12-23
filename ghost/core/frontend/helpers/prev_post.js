@@ -29,8 +29,11 @@ const toDateTime = function toDateTime(value) {
   }
   if (typeof value === 'string') {
     // Same fallback order as moment: ISO, then SQL, then native Date parsing.
-    return [DateTime.fromISO(value), DateTime.fromSQL(value), DateTime.fromJSDate(new Date(value))]
-      .find((candidate) => candidate.isValid) ?? DateTime.invalid('unsupported value');
+    return (
+      [DateTime.fromISO(value), DateTime.fromSQL(value), DateTime.fromJSDate(new Date(value))].find(
+        (candidate) => candidate.isValid,
+      ) ?? DateTime.invalid('unsupported value')
+    );
   }
   if (value instanceof Date || typeof value === 'number') {
     return DateTime.fromJSDate(new Date(value));
