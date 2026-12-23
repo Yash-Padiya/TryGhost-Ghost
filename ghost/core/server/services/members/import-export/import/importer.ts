@@ -228,7 +228,8 @@ function buildImportLabelName(timezone: string): string {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(Date.now());
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value;
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((one) => one.type === type)?.value;
   return `Import ${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
 }
 
@@ -548,9 +549,7 @@ class MembersCSVImporter<Plan> {
 
         const parsedCreatedAt = row.created_at ? parseCsvDate(row.created_at) : null;
         const createdAt =
-          parsedCreatedAt !== null && parsedCreatedAt > Date.now()
-            ? new Date()
-            : row.created_at;
+          parsedCreatedAt !== null && parsedCreatedAt > Date.now() ? new Date() : row.created_at;
         // Sending trims emails, so a padded email must find the member with the trimmed one.
         const email = row.email?.trim();
         // Falls back to the email as written, which members saved before trimming can have.

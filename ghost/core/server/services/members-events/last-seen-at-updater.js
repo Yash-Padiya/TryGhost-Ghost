@@ -209,10 +209,7 @@ class LastSeenAtUpdater {
     // First, check if memberLastSeenAt is null or before the beginning of the current day in the publication timezone
     // This isn't strictly necessary since we will fetch the member row for update and double check this
     // This is an optimization to avoid unnecessary database queries if last_seen_at is already after the beginning of the current day
-    if (
-      memberLastSeenAt === null ||
-      isStartOfDayAfter(timestamp, timezone, memberLastSeenAt)
-    ) {
+    if (memberLastSeenAt === null || isStartOfDayAfter(timestamp, timezone, memberLastSeenAt)) {
       try {
         // Pre-emptively update local cache so we don't update the same member again in the same day
         this._lastSeenAtCache.add(memberId);
