@@ -399,11 +399,7 @@ describe('MrrStatsService', function () {
       });
 
       assert.equal(history.data.length, 3);
-      assertMrrEntry(
-        history.data[0],
-        sixtyDaysAgo.minus({ days: 1 }).toFormat('yyyy-MM-dd'),
-        0,
-      );
+      assertMrrEntry(history.data[0], sixtyDaysAgo.minus({ days: 1 }).toFormat('yyyy-MM-dd'), 0);
       assertMrrEntry(history.data[1], sixtyDaysAgo.toFormat('yyyy-MM-dd'), 50);
       assertMrrEntry(history.data[2], todayDate, 80);
     });
