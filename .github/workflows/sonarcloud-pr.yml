@@ -30,3 +30,4 @@ jobs:
           args: >
             -Dsonar.projectKey=Yash-Padiya_TryGhost-Ghost
             -Dsonar.organization=ghostthenightshift
+            -Dsonar.javascript.node.maxspace=8192

@@ -125,7 +125,9 @@ export default class SchedulingDefault extends SchedulingBase {
             clearImmediate(immediate);
 
             // CASE: It's not the time yet...
-            const sinceDue = DateTime.now().diff(toDateTime(Number(timestamp))).toMillis();
+            const sinceDue = DateTime.now()
+              .diff(toDateTime(Number(timestamp)))
+              .toMillis();
 
             if (sinceDue <= self.beforePingInMs) {
               return retry();
@@ -161,12 +163,7 @@ export default class SchedulingDefault extends SchedulingBase {
   _pingUrl(job: SchedulerJob) {
     const { url, time } = job;
 
-    debug(
-      'Ping url',
-      url,
-      formatTime(DateTime.now()),
-      formatTime(toDateTime(time)),
-    );
+    debug('Ping url', url, formatTime(DateTime.now()), formatTime(toDateTime(time)));
 
     const httpMethod = job.extra ? job.extra.httpMethod : 'PUT';
     const tries = job.tries || 0;
