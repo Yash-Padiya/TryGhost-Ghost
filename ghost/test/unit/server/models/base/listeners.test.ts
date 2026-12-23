@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import moment from 'moment-timezone';
+import { DateTime } from 'luxon';
 import sinon from 'sinon';
 // @ts-expect-error This module lacks type definitions.
 import models from '../../../../../core/server/models';
@@ -134,7 +134,9 @@ describe('base model listeners', function () {
       assert.equal(post.attributes.status, 'scheduled');
       assert.equal(post.attributes.published_at.toISOString(), fixture.expectedPublishedAt);
       assert.equal(
-        moment(post.attributes.published_at).tz(fixture.newTimezone).format('YYYY-MM-DD HH:mm'),
+        DateTime.fromJSDate(post.attributes.published_at, { zone: fixture.newTimezone }).toFormat(
+          'yyyy-MM-dd HH:mm',
+        ),
         fixture.expectedLocalTime,
       );
       sinon.assert.calledOnce(transactionStub);
