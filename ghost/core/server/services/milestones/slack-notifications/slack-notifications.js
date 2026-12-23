@@ -229,7 +229,9 @@ class SlackNotifications {
       return 'Invalid date';
     }
 
-    // Ghost runs in UTC, so calendar fields are read in UTC.
+    // Calendar fields are read in UTC. Ghost's boot (ghost/core/boot.js) loads
+    // server/overrides.js first, which sets moment's default zone to UTC, so the
+    // previous moment(date).format() also read UTC fields on every host.
     const year = String(parsed.getUTCFullYear()).padStart(4, '0');
     return `${parsed.getUTCDate()} ${MONTH_NAMES[parsed.getUTCMonth()]} ${year}`;
   }
