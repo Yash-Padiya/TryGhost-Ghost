@@ -1,5 +1,5 @@
 const htmlToPlaintext = require('@tryghost/html-to-plaintext');
-const moment = require('moment-timezone');
+const { resolveTimeZone } = require('#support/time');
 const CommentsServiceEmailRenderer = require('./comments-service-email-renderer');
 const { toPlain } = require('../../lib/common/to-plain');
 
@@ -37,7 +37,24 @@ class CommentsServiceEmails {
    * @returns {string}
    */
   formatCommentDate(date) {
-    return moment(date).tz(this.settingsCache.get('timezone')).format('D MMM YYYY');
+    const instant = date === undefined ? new Date() : new Date(date);
+    if (Number.isNaN(instant.getTime())) {
+      return 'Invalid date';
+    }
+
+    // Never fall back to the system zone: an unset or unknown site timezone is UTC.
+    const requestedTimeZone = this.settingsCache.get('timezone');
+    const timeZone = (requestedTimeZone && resolveTimeZone(requestedTimeZone)) || 'UTC';
+
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).formatToParts(instant);
+    const part = (type) => parts.find((p) => p.type === type).value;
+
+    return `${part('day')} ${part('month')} ${part('year').padStart(4, '0')}`;
   }
 
   /**
