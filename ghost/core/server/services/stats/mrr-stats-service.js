@@ -1,5 +1,27 @@
-const moment = require('moment-timezone');
+const { addDays } = require('#support/time');
 const { startOfUtcDayAgo, utcToday } = require('./utils/date-utils');
+
+/**
+ * The instant of a date value. Offset-less date-times are read as UTC, as moment did.
+ * @param {string|Date} value
+ * @returns {Date} An invalid Date when the value cannot be parsed
+ */
+function utcDate(value) {
+  // Date reads offset-less date-times as local time, so mark them as UTC first
+  const isOffsetlessDateTime =
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+  const text = isOffsetlessDateTime ? `${value.replace(' ', 'T')}Z` : value;
+  return new Date(text);
+}
+
+/**
+ * The UTC calendar date (YYYY-MM-DD) of a valid date value
+ * @param {string|Date} value
+ * @returns {string}
+ */
+function utcCalendarDate(value) {
+  return utcDate(value).toISOString().slice(0, 10);
+}
 
 class MrrStatsService {
   /**
@@ -40,9 +62,11 @@ class MrrStatsService {
    */
   async fetchAllDeltas(dateFrom) {
     const knex = this.knex;
-    const startDate = dateFrom
-      ? moment.utc(dateFrom).startOf('day').utc().format('YYYY-MM-DD HH:mm:ss')
-      : startOfUtcDayAgo(90);
+    if (dateFrom && Number.isNaN(utcDate(dateFrom).getTime())) {
+      // An unparseable start date matched no rows before, so return none rather than throw
+      return [];
+    }
+    const startDate = dateFrom ? `${utcCalendarDate(dateFrom)} 00:00:00` : startOfUtcDayAgo(90);
     const rows = await knex('members_paid_subscription_events')
       .select('currency')
       // In SQLite, DATE(created_at) would map to a string value, while DATE(created_at) would map to a JSDate object in MySQL
@@ -97,7 +121,7 @@ class MrrStatsService {
       }
 
       // Convert JSDates to YYYY-MM-DD (in UTC)
-      const date = moment(row.date).format('YYYY-MM-DD');
+      const date = utcCalendarDate(row.date);
 
       if (date > today) {
         // Skip results that are in the future for some reason
@@ -114,8 +138,7 @@ class MrrStatsService {
     }
 
     // Now also add the oldest days we have left over and do not have deltas
-    const oldestDate =
-      rows.length > 0 ? moment(rows[0].date).add(-1, 'days').format('YYYY-MM-DD') : today;
+    const oldestDate = rows.length > 0 ? addDays(utcCalendarDate(rows[0].date), -1) : today;
 
     // Note that we also need to loop the totals in reverse order because we need to unshift
     for (let i = totals.length - 1; i >= 0; i -= 1) {
