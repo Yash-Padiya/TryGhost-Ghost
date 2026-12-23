@@ -3,7 +3,7 @@ import _ from 'lodash';
 import security from '@tryghost/security';
 import * as errors from '@tryghost/errors';
 import tpl from '@tryghost/tpl';
-import moment from 'moment';
+import { DateTime } from 'luxon';
 import urlUtils from '../../shared/url-utils';
 
 const models = require('../models');
@@ -87,7 +87,7 @@ function generateToken(
       }
 
       token = security.tokens.resetToken.generateHash({
-        expires: moment().add(1, 'days').valueOf(),
+        expires: DateTime.now().plus({ days: 1 }).toMillis(),
         email,
         dbHash,
         passwordHash: await readPasswordHash(transaction || ghostBookshelf.knex, { id: user.id }),
