@@ -1,4 +1,3 @@
-import moment from 'moment';
 import logging from '@tryghost/logging';
 import { fireAndForget } from '#support/async';
 import type { SchedulerJob } from '@tryghost/adapter-base-scheduling';
@@ -28,6 +27,34 @@ interface PostSchedulingDeps {
 const SCHEDULED_RESOURCES = ['post', 'page'] as const;
 type ScheduledResource = (typeof SCHEDULED_RESOURCES)[number];
 const posts = f.on('posts');
+
+/**
+ * Reads a model date as epoch milliseconds. Ghost's default zone is UTC
+ * (ghost/core/server/overrides.js), so a date-time string without an offset is
+ * UTC, and an impossible calendar date such as 2026-02-30 is NaN. undefined
+ * means now, null means NaN, and other values go to the Date constructor.
+ */
+function toEpochMilliseconds(value: unknown): number {
+  if (value === undefined) {
+    return Date.now();
+  }
+  if (value === null) {
+    return Number.NaN;
+  }
+  if (typeof value === 'string') {
+    const isoWithoutOffset =
+      /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?$/.exec(value);
+    if (isoWithoutOffset) {
+      const [, date, time = '00:00'] = isoWithoutOffset;
+      const midnight = new Date(`${date}T00:00Z`);
+      if (Number.isNaN(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== date) {
+        return Number.NaN;
+      }
+      return new Date(`${date}T${time}Z`).getTime();
+    }
+  }
+  return new Date(value as string | number | Date).getTime();
+}
 
 export default class PostScheduling {
   readonly #apiUrl: string;
@@ -185,7 +212,7 @@ export default class PostScheduling {
     const publishedAt =
       event === 'unscheduled' ? model.previous('published_at') : model.get('published_at');
     const previousPublishedAt = model.previous('published_at');
-    const time = moment(publishedAt).valueOf();
+    const time = toEpochMilliseconds(publishedAt);
 
     return buildSignedJob({
       apiUrl: this.#apiUrl,
@@ -193,7 +220,7 @@ export default class PostScheduling {
       time,
       key,
       extra: {
-        oldTime: previousPublishedAt ? moment(previousPublishedAt).valueOf() : null,
+        oldTime: previousPublishedAt ? toEpochMilliseconds(previousPublishedAt) : null,
       },
       // The key identifies one job: the URL already carries the resource
       // and a token signed for this fire time under the current signing key,
