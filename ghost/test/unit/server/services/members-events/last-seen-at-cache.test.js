@@ -1,7 +1,7 @@
 const LastSeenAtCache = require('../../../../../core/server/services/members-events/last-seen-at-cache');
 const assert = require('node:assert/strict');
 const sinon = require('sinon');
-const moment = require('moment-timezone');
+const { DateTime } = require('luxon');
 
 describe('LastSeenAtCache', function () {
   let clock;
@@ -36,8 +36,8 @@ describe('LastSeenAtCache', function () {
 
   describe('_getStartOfCurrentDay', function () {
     it('returns the start of the current day in the site timezone', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
@@ -56,8 +56,8 @@ describe('LastSeenAtCache', function () {
     });
 
     it('works correctly on another timezone', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc(); // 2022-02-28 01:00:00 in Bangkok
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' }); // 2022-02-28 01:00:00 in Bangkok
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
@@ -76,8 +76,8 @@ describe('LastSeenAtCache', function () {
     });
 
     it('defaults to Etc/UTC if the timezone is not set', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
@@ -186,8 +186,8 @@ describe('LastSeenAtCache', function () {
 
   describe('_shouldClear', function () {
     it('returns true only if the day has changed', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
@@ -205,8 +205,8 @@ describe('LastSeenAtCache', function () {
     });
 
     it('returns true only if the day has changed in another timezone', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc(); // 2022-02-28 01:00:00 in Bangkok
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' }); // 2022-02-28 01:00:00 in Bangkok
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
@@ -226,8 +226,8 @@ describe('LastSeenAtCache', function () {
 
   describe('_refresh', function () {
     it('clears the cache if the day has changed', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
@@ -287,8 +287,8 @@ describe('LastSeenAtCache', function () {
     });
 
     it('returns true if the day has changed', async function () {
-      const now = moment('2022-02-28T18:00:00Z').utc();
-      clock = sinon.useFakeTimers(now.toDate());
+      const now = DateTime.fromISO('2022-02-28T18:00:00Z', { zone: 'utc' });
+      clock = sinon.useFakeTimers(now.toJSDate());
       const lastSeenAtCache = new LastSeenAtCache({
         services: {
           settingsCache: {
