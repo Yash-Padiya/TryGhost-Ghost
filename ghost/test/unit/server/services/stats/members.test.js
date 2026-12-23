@@ -611,7 +611,7 @@ describe('MembersStatsService', function () {
       try {
         events = [
           {
-            date: ninetyTwoDaysAgo.toDate(),
+            date: ninetyTwoDaysAgo.toJSDate(),
             paid_subscribed: 1,
             paid_canceled: 0,
             free_delta: 0,
