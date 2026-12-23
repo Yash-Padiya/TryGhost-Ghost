@@ -29,9 +29,10 @@ type ScheduledResource = (typeof SCHEDULED_RESOURCES)[number];
 const posts = f.on('posts');
 
 /**
- * Reads a model date the way moment() did in this service: undefined means
- * now, null means NaN, and a date-time string without an offset is UTC. Other
- * values go to the Date constructor.
+ * Reads a model date as epoch milliseconds. Ghost's default zone is UTC
+ * (ghost/core/server/overrides.js), so a date-time string without an offset is
+ * UTC, and an impossible calendar date such as 2026-02-30 is NaN. undefined
+ * means now, null means NaN, and other values go to the Date constructor.
  */
 function toEpochMilliseconds(value: unknown): number {
   if (value === undefined) {
@@ -44,7 +45,12 @@ function toEpochMilliseconds(value: unknown): number {
     const isoWithoutOffset =
       /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?$/.exec(value);
     if (isoWithoutOffset) {
-      return new Date(`${isoWithoutOffset[1]}T${isoWithoutOffset[2] ?? '00:00'}Z`).getTime();
+      const [, date, time = '00:00'] = isoWithoutOffset;
+      const midnight = new Date(`${date}T00:00Z`);
+      if (Number.isNaN(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== date) {
+        return Number.NaN;
+      }
+      return new Date(`${date}T${time}Z`).getTime();
     }
   }
   return new Date(value as string | number | Date).getTime();
