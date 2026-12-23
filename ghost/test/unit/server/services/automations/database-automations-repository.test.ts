@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import errors from '@tryghost/errors';
 import ObjectId from 'bson-objectid';
 import createKnex, { type Knex } from 'knex';
-import moment from 'moment';
+import { DateTime } from 'luxon';
 import { NON_EMPTY_EMAIL_LEXICAL } from '../../../../utils/automations-fixtures';
 import {
   AUTOMATION_RUN_STEP_PRIORITY_HIGH,
@@ -44,7 +44,7 @@ const hashRedirectDestination = (url: string): Buffer => createHash('sha256').up
 
 const addHours = (dateCol: unknown, hours: number): Date => {
   assert(typeof dateCol === 'string', 'Expected date column to be a string');
-  return moment(fromDatabaseDate(dateCol)).add(hours, 'hours').toDate();
+  return DateTime.fromJSDate(fromDatabaseDate(dateCol)).plus({ hours }).toJSDate();
 };
 
 const createDatabase = async (): Promise<Knex> => {
