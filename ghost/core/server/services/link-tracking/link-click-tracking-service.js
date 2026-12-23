@@ -6,7 +6,6 @@ const errors = require('@tryghost/errors');
 const { builder: f, filterError } = require('../../lib/filters');
 const pick = require('lodash/pick');
 const tpl = require('@tryghost/tpl');
-const moment = require('moment');
 
 /**
  * @typedef {object} ILinkClickRepository
@@ -39,6 +38,17 @@ const moment = require('moment');
  * @prop {(options: {filter: string}) => Promise<FullPostLink[]>} getAll
  * @prop {(linkIds: array, data, options) => Promise<FullPostLink[]>} updateLinks
  */
+
+/**
+ * Formats a Date as 'yyyy-MM-dd HH:mm:ss' in the process's local time zone,
+ * the same output Luxon's setZone('system') produced before.
+ * @param {Date} date
+ * @returns {string}
+ */
+function formatSystemDateTime(date) {
+  const pad = (/** @type {number} */ value, width = 2) => String(value).padStart(width, '0');
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
 
 const messages = {
   invalidFilter: 'Invalid filter value received',
@@ -190,7 +200,7 @@ class LinkClickTrackingService {
     const bulkUpdateOptions = pick(options, ['transacting']);
     const updateData = {
       to: this.#urlUtils.absoluteToTransformReady(newRedirectUrl.href),
-      updated_at: moment().format('YYYY-MM-DD HH:mm:ss'),
+      updated_at: formatSystemDateTime(new Date()),
     };
 
     return await this.#postLinkRepository.updateLinks(linkIds, updateData, bulkUpdateOptions);

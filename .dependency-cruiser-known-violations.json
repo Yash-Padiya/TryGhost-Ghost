@@ -511,11 +511,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/link-tracking/link-click-tracking-service.js",
-    "to": "moment"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/machine-payments/adapters/mpp-adapter.ts",
     "to": "@tryghost/logging"
   },
