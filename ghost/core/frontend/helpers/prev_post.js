@@ -30,7 +30,11 @@ const toDateTime = function toDateTime(value) {
   const candidates =
     typeof input === 'string'
       ? [DateTime.fromISO(input), DateTime.fromSQL(input), DateTime.fromJSDate(new Date(input))]
-      : [input instanceof Date || typeof input === 'number' ? DateTime.fromJSDate(new Date(input)) : invalid];
+      : [
+          input instanceof Date || typeof input === 'number'
+            ? DateTime.fromJSDate(new Date(input))
+            : invalid,
+        ];
   return candidates.find((candidate) => candidate.isValid) ?? invalid;
 };
 
