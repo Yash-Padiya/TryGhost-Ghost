@@ -1,4 +1,3 @@
-const moment = require('moment-timezone');
 const semver = require('semver');
 const orderBy = require('lodash/orderBy');
 const remove = require('lodash/remove');
@@ -7,6 +6,27 @@ const ghostVersion = require('@tryghost/version');
 const tpl = require('@tryghost/tpl');
 const ObjectId = require('bson-objectid').default;
 const { sanitizeNotificationHtml } = require('./sanitize-notification-html');
+
+/**
+ * Converts a stored addedAt value to a Date, matching moment(value).toDate() as Ghost
+ * configures it: undefined is now, null is an invalid date, and a date-time without an
+ * offset is UTC rather than the system time zone.
+ */
+const toDate = (value) => {
+  if (value === undefined) {
+    return new Date();
+  }
+
+  if (value === null) {
+    return new Date(NaN);
+  }
+
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value)) {
+    return new Date(`${value.replace(' ', 'T')}Z`);
+  }
+
+  return new Date(value);
+};
 
 const messages = {
   noPermissionToDismissNotif: 'You do not have permission to dismiss this notification.',
@@ -52,7 +72,7 @@ class Notifications {
     }
 
     allNotifications.forEach((notification) => {
-      notification.addedAt = moment(notification.addedAt).toDate();
+      notification.addedAt = toDate(notification.addedAt);
       // Sanitising on read protects installs with notifications that were
       // persisted before write-side sanitisation was introduced.
       notification.message = sanitizeMessage(notification.message);
@@ -149,7 +169,7 @@ class Notifications {
 
     const overrides = {
       seen: false,
-      addedAt: moment().toDate(),
+      addedAt: new Date(),
     };
 
     const notificationsToCheck = notifications;

@@ -681,11 +681,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/notifications/notifications.js",
-    "to": "moment-timezone"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/offers/application/offers-api.js",
     "to": "@tryghost/logging"
   },
