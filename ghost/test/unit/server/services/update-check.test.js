@@ -1,6 +1,6 @@
 const sinon = require('sinon');
 const nock = require('nock');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const crypto = require('crypto');
 const assert = require('node:assert/strict');
 const logging = require('@tryghost/logging');
@@ -36,7 +36,7 @@ describe('Update Check', function () {
           200,
           JSON.stringify({
             notifications: [],
-            next_check: moment().add(1, 'day').unix(),
+            next_check: Math.floor(DateTime.now().plus({ days: 1 }).toMillis() / 1000),
           }),
           {
             'Content-Type': 'application/json',
@@ -70,7 +70,7 @@ describe('Update Check', function () {
       const lateSettingStub = sinon.stub().resolves({
         settings: [
           {
-            value: moment().add('10', 'minutes').unix(),
+            value: Math.floor(DateTime.now().plus({ minutes: 10 }).toMillis() / 1000),
           },
         ],
       });
@@ -94,7 +94,7 @@ describe('Update Check', function () {
       const updateCheckDelayPassed = sinon.stub().resolves({
         settings: [
           {
-            value: moment().subtract('10', 'minutes').unix(),
+            value: Math.floor(DateTime.now().minus({ minutes: 10 }).toMillis() / 1000),
           },
         ],
       });
@@ -106,7 +106,7 @@ describe('Update Check', function () {
           200,
           JSON.stringify({
             notifications: [],
-            next_check: moment().add(1, 'day').unix(),
+            next_check: Math.floor(DateTime.now().plus({ days: 1 }).toMillis() / 1000),
           }),
           {
             'Content-Type': 'application/json',
@@ -151,7 +151,7 @@ describe('Update Check', function () {
           200,
           JSON.stringify({
             notifications: [],
-            next_check: moment().add(1, 'day').unix(),
+            next_check: Math.floor(DateTime.now().plus({ days: 1 }).toMillis() / 1000),
           }),
           {
             'Content-Type': 'application/json',
@@ -199,7 +199,7 @@ describe('Update Check', function () {
           200,
           JSON.stringify({
             notifications: [],
-            next_check: moment().add(1, 'day').unix(),
+            next_check: Math.floor(DateTime.now().plus({ days: 1 }).toMillis() / 1000),
           }),
           {
             'Content-Type': 'application/json',
