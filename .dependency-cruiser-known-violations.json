@@ -1141,11 +1141,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/update-check/update-check-service.js",
-    "to": "moment"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/url/lazy-url-service.ts",
     "to": "@tryghost/logging"
   },

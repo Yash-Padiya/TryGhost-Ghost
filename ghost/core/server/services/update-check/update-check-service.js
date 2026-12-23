@@ -1,10 +1,21 @@
-const moment = require('moment');
+const { getUnixTime } = require('#support/time');
 const tpl = require('@tryghost/tpl');
 const errors = require('@tryghost/errors');
 const logging = require('@tryghost/logging');
 const debug = require('@tryghost/debug')('update-check');
 
 const internal = { context: { internal: true } };
+
+// Parses a notification's created_at: undefined means now, null is an invalid date.
+function parseCreatedAt(value) {
+  if (value === undefined) {
+    return new Date();
+  }
+  if (value === null) {
+    return new Date(NaN);
+  }
+  return new Date(value);
+}
 
 const messages = {
   checkingForUpdatesFailedError:
@@ -297,7 +308,7 @@ class UpdateCheckService {
     for (const message of notification.messages) {
       const toAdd = {
         custom: notification.custom,
-        createdAt: moment(notification.created_at).toDate(),
+        createdAt: parseCreatedAt(notification.created_at),
         status: message.status || 'alert',
         type: message.type || 'info',
         id: message.id,
@@ -358,7 +369,7 @@ class UpdateCheckService {
 
       // CASE: Next update check should happen now?
       // @NOTE: You can skip this check by adding a config value. This is helpful for developing.
-      if (!this.config.forceUpdate && nextCheckAt && nextCheckAt > moment().unix()) {
+      if (!this.config.forceUpdate && nextCheckAt && nextCheckAt > getUnixTime()) {
         this.logging.info(
           {
             event: { name: 'update-check.check.skipped-by-gate' },
