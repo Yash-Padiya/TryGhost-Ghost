@@ -1,7 +1,7 @@
 import logging from '@tryghost/logging';
 import type KnexMigrator from 'knex-migrator';
 import _ from 'lodash';
-import moment from 'moment';
+import { DateTime } from 'luxon';
 
 const models = require('../../../models');
 const baseUtils = require('../../../models/base/utils');
@@ -354,7 +354,8 @@ export class FixtureManager {
     if (modelFixture.name === 'Post') {
       modelFixture.entries.forEach((post, index) => {
         if (!post.published_at) {
-          post.published_at = moment().add(index, 'seconds');
+          // A native Date, not a Luxon DateTime: model code such as hasDateChanged still reads dates with moment
+          post.published_at = DateTime.utc().plus({ seconds: index }).toJSDate();
         }
       });
     }
