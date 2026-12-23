@@ -4,7 +4,7 @@ import { setImmediate } from 'node:timers/promises';
 import errors from '@tryghost/errors';
 import sinon from 'sinon';
 import fs from 'fs-extra';
-import moment from 'moment';
+import { DateTime } from 'luxon';
 import os from 'node:os';
 import path from 'path';
 import express from 'express';
@@ -29,20 +29,22 @@ const ghostCoreRoot = path.join(__dirname, '../../../../..');
 
 describe('Local Images Storage', function () {
   let image: StorageFile;
-  let momentStub: sinon.SinonStub;
+  let clock: sinon.SinonFakeTimers;
   let localFileStore: LocalImagesStorageClass;
   let fsMkdirsStub: sinon.SinonStub;
   let fsCopyStub: sinon.SinonStub;
   let fsStatStub: sinon.SinonStub;
 
   function fakeDate(month: number, year: number) {
-    momentStub.withArgs('YYYY').returns(year.toString());
-    momentStub.withArgs('MM').returns(month < 10 ? '0' + month.toString() : month.toString());
+    // Midday on the 15th in UTC, so the year and month read the same in any zone
+    clock.setSystemTime(
+      DateTime.fromObject({ year, month, day: 15, hour: 12 }, { zone: 'utc' }).toJSDate(),
+    );
   }
 
   beforeEach(function () {
-    // Fake a date, do this once for all tests in this file
-    momentStub = sinon.stub(moment.fn, 'format');
+    // Fake the clock, do this once for all tests in this file. Only Date is faked
+    clock = sinon.useFakeTimers({ toFake: ['Date'] });
   });
 
   afterEach(async function () {
