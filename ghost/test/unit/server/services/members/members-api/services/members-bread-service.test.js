@@ -2,7 +2,15 @@ const assert = require('node:assert/strict');
 const sinon = require('sinon');
 const MemberBreadService = require('../../../../../../../core/server/services/members/members-api/services/member-bread-service');
 const NextPaymentCalculator = require('../../../../../../../core/server/services/members/members-api/services/next-payment-calculator');
-const moment = require('moment');
+const { DateTime } = require('luxon');
+
+// The service returns moment objects. Fixtures match them by instant (epoch millis),
+// which is the value callers rely on, without importing moment into this file.
+const momentAt = (date) =>
+  sinon.match(
+    (actual) => actual?.valueOf() === DateTime.fromJSDate(date).toMillis(),
+    `moment at ${date.toISOString()}`,
+  );
 
 // The custom fields service is a required dependency: boot constructs it before
 // the members service, so the members service is never without one. Fixtures build
@@ -761,11 +769,11 @@ describe('MemberBreadService', function () {
           amount: 0,
         },
         status: 'active',
-        start_date: moment(productEventsJSON[1].created_at),
+        start_date: momentAt(productEventsJSON[1].created_at),
         default_payment_card_last4: '****',
         cancel_at_period_end: false,
         cancellation_reason: null,
-        current_period_end: moment(productsJSON[1].expiry_at),
+        current_period_end: momentAt(productsJSON[1].expiry_at),
         price: {
           id: '',
           price_id: '',
@@ -906,11 +914,11 @@ describe('MemberBreadService', function () {
           amount: 1500,
         },
         status: 'active',
-        start_date: moment(productEventsJSON[0].created_at),
+        start_date: momentAt(productEventsJSON[0].created_at),
         default_payment_card_last4: '****',
         cancel_at_period_end: false,
         cancellation_reason: null,
-        current_period_end: moment(productsJSON[0].expiry_at),
+        current_period_end: momentAt(productsJSON[0].expiry_at),
         price: {
           id: '',
           price_id: '',
