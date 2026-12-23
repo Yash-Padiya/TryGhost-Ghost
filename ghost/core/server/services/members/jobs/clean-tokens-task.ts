@@ -1,7 +1,6 @@
 import type { Knex } from 'knex';
 import type { GhostLogger } from '@tryghost/logging';
-
-const moment = require('moment');
+import { getUnixTime } from '#support/time';
 
 interface CleanTokensDeps {
   db: { knex: Knex };
@@ -9,10 +8,14 @@ interface CleanTokensDeps {
 }
 
 async function cleanTokens({ db, logging }: CleanTokensDeps): Promise<number> {
-  const d = moment.utc().subtract(24, 'hours');
+  // UTC wall-clock time 24 hours ago, formatted as 'YYYY-MM-DD HH:mm:ss' (seconds precision, as before).
+  const cutoff = new Date((getUnixTime() - 24 * 60 * 60) * 1000)
+    .toISOString()
+    .slice(0, 19)
+    .replace('T', ' ');
   const deletedTokens = await db
     .knex('tokens')
-    .where('created_at', '<', d.format('YYYY-MM-DD HH:mm:ss')) // we need to be careful about the type here. .format() is the only thing that works across SQLite and MySQL
+    .where('created_at', '<', cutoff) // we need to be careful about the type here. A formatted string is the only thing that works across SQLite and MySQL
     .delete();
 
   logging.info(
