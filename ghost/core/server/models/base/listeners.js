@@ -1,4 +1,4 @@
-const moment = require('moment-timezone');
+const { DateTime } = require('luxon');
 const _ = require('lodash');
 const models = require('../../models');
 const logging = require('@tryghost/logging');
@@ -7,6 +7,50 @@ const { builder: f } = require('../../lib/filters');
 
 // Listen to settings.timezone.edited and settings.notifications.edited to bind extra logic to settings, similar to the bridge and member service
 const events = require('../../lib/common/events');
+
+/**
+ * Parses a stored date: a Date, a number or a date string.
+ * `null` yields an invalid DateTime.
+ *
+ * @param {Date|number|string|null|undefined} value
+ * @returns {DateTime}
+ */
+const toDateTime = function (value) {
+  if (value === null) {
+    return DateTime.invalid('null date');
+  }
+  return DateTime.fromJSDate(new Date(value));
+};
+
+/**
+ * Resolves a wall-clock time in `zone` to an instant. Luxon's `fromObject` seeds
+ * the offset from the current time, so an ambiguous time (a fall-back overlap)
+ * would depend on today's date. Seeding with `hintOffset`, the offset the wall
+ * clock had in the previous zone, keeps the result stable. A time inside a
+ * spring-forward gap moves forward by the gap.
+ *
+ * @param {number} localMillis wall-clock time expressed as if it were UTC
+ * @param {number} hintOffset UTC offset in minutes of the previous zone
+ * @param {string} zone IANA time zone name
+ * @returns {DateTime}
+ */
+const fromWallClock = function (localMillis, hintOffset, zone) {
+  const offsetAt = (millis) => DateTime.fromMillis(millis, { zone }).offset;
+
+  let utcGuess = localMillis - hintOffset * 60000;
+  let millis = utcGuess;
+  const firstOffset = offsetAt(utcGuess);
+  if (firstOffset !== hintOffset) {
+    utcGuess -= (firstOffset - hintOffset) * 60000;
+    const secondOffset = offsetAt(utcGuess);
+    millis =
+      secondOffset === firstOffset
+        ? utcGuess
+        : localMillis - Math.min(firstOffset, secondOffset) * 60000;
+  }
+
+  return DateTime.fromMillis(millis, { zone });
+};
 
 const onTimezoneEdited = function (settingModel, options) {
   options = options || {};
@@ -43,9 +87,16 @@ const onTimezoneEdited = function (settingModel, options) {
       }
 
       for (const post of results) {
-        const newPublishedAtMoment = moment(post.get('published_at'))
-          .tz(previousTimezone)
-          .tz(newTimezone, true);
+        // Keep the wall-clock time from the previous zone and reinterpret it in the new zone
+        const publishedAt = toDateTime(post.get('published_at'));
+        const wallClockInPreviousZone = publishedAt.setZone(previousTimezone);
+        const newPublishedAt = wallClockInPreviousZone.isValid
+          ? fromWallClock(
+              wallClockInPreviousZone.toMillis() + wallClockInPreviousZone.offset * 60000,
+              wallClockInPreviousZone.offset,
+              newTimezone,
+            )
+          : wallClockInPreviousZone;
 
         /**
          * CASE:
@@ -58,10 +109,10 @@ const onTimezoneEdited = function (settingModel, options) {
          *   - so we update published_at to 7PM - 480minutes === 11AM UTC
          *   - 11AM UTC === 7PM +08:00
          */
-        if (newPublishedAtMoment.isBefore(moment().add(5, 'minutes'))) {
+        if (newPublishedAt.toMillis() < DateTime.now().plus({ minutes: 5 }).toMillis()) {
           post.set('status', 'draft');
         } else {
-          post.set('published_at', newPublishedAtMoment.toDate());
+          post.set('published_at', newPublishedAt.toJSDate());
         }
 
         try {
@@ -96,7 +147,11 @@ const onNotificationsEdited = function (settingModel) {
       return true;
     }
 
-    if (notification.seen && moment().diff(moment(notification.addedAt), 'month') > 2) {
+    // Whole months elapsed; an invalid date gives NaN, so the notification is kept
+    const monthsOld = Math.trunc(
+      DateTime.now().diff(toDateTime(notification.addedAt), 'months').months,
+    );
+    if (notification.seen && monthsOld > 2) {
       skip = false;
       return false;
     }
