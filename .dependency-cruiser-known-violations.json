@@ -46,11 +46,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/content-import/import/importer.ts",
-    "to": "moment-timezone"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/content-import/import/media.ts",
     "to": "ghost/core/server/services/media-inliner/origin-schemes.ts"
   },

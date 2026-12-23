@@ -1,4 +1,4 @@
-import moment from 'moment-timezone';
+import { resolveTimeZone } from '#support/time';
 import buildPostData, {
   RowSkipped,
   type CleanHTML,
@@ -88,7 +88,25 @@ interface ImporterDeps {
 // importer's (api/endpoints/db.js), and a run tag unique to this import, which
 // the report milestones key on.
 function buildImportTagNames(runId: string, timezone: string, now: Date): string[] {
-  return [`#Import ${moment(now).tz(timezone).format('YYYY-MM-DD HH:mm')}`, `#Import Run ${runId}`];
+  return [`#Import ${formatTagTimestamp(now, timezone)}`, `#Import Run ${runId}`];
+}
+
+// Renders the wall-clock time in the zone as 'YYYY-MM-DD HH:mm'. An unknown zone
+// stays on UTC, as moment-timezone did under Ghost's UTC default.
+function formatTagTimestamp(instant: Date, timezone: string): string {
+  const timeZone = resolveTimeZone(timezone) ?? 'UTC';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
 }
 
 class ContentCSVImporter {
