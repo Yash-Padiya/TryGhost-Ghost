@@ -1,5 +1,4 @@
-const { getUnixTime } = require('#support/time');
-const moment = require('moment-timezone');
+const { addDays, getUnixTime, startOfLocalDay } = require('#support/time');
 
 /**
  * Today's UTC calendar date
@@ -31,10 +30,11 @@ function startOfUtcDayAgo(days) {
 function getDateBoundaries(options) {
   const timezone = options.timezone || 'UTC';
   const dateFrom = options.date_from
-    ? moment.tz(options.date_from, timezone).startOf('day').utc().toISOString()
+    ? new Date(startOfLocalDay(options.date_from, timezone)).toISOString()
     : null;
+  // The last millisecond of the day is one millisecond before the next day starts
   const dateTo = options.date_to
-    ? moment.tz(options.date_to, timezone).endOf('day').utc().toISOString()
+    ? new Date(startOfLocalDay(addDays(options.date_to, 1), timezone) - 1).toISOString()
     : null;
   return { dateFrom, dateTo };
 }
