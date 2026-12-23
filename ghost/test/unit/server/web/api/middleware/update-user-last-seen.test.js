@@ -1,7 +1,7 @@
 const express = require('express');
 const sinon = require('sinon');
 const request = require('supertest');
-const moment = require('moment');
+const { DateTime } = require('luxon');
 const updateUserLastSeenMiddleware = require('../../../../../../core/server/web/api/middleware/update-user-last-seen');
 
 describe('updateUserLastSeenMiddleware', function () {
@@ -44,7 +44,7 @@ describe('updateUserLastSeenMiddleware', function () {
 
   describe('when the last_seen is longer than an hour ago', function () {
     it('calls updateLastSeen on the req.user, calling next with nothing if success', async function () {
-      const fakeLastSeen = moment().subtract(1, 'hours').toDate();
+      const fakeLastSeen = DateTime.now().minus({ hours: 1 }).toJSDate();
       const fakeUser = {
         get: sinon.stub().withArgs('last_seen').returns(fakeLastSeen),
         updateLastSeen: sinon.stub().resolves(),
@@ -55,7 +55,7 @@ describe('updateUserLastSeenMiddleware', function () {
     });
 
     it("doesn't update it for an app acting for the user", async function () {
-      const fakeLastSeen = moment().subtract(1, 'hours').toDate();
+      const fakeLastSeen = DateTime.now().minus({ hours: 1 }).toJSDate();
       const fakeUser = {
         get: sinon.stub().withArgs('last_seen').returns(fakeLastSeen),
         updateLastSeen: sinon.stub().resolves(),
@@ -68,7 +68,7 @@ describe('updateUserLastSeenMiddleware', function () {
     });
 
     it('calls updateLastSeen on the req.user, calling next with err if error', async function () {
-      const fakeLastSeen = moment().subtract(1, 'hours').toDate();
+      const fakeLastSeen = DateTime.now().minus({ hours: 1 }).toJSDate();
       const fakeError = new Error('gonna need a bigger boat');
       const fakeUser = {
         get: sinon.stub().withArgs('last_seen').returns(fakeLastSeen),
