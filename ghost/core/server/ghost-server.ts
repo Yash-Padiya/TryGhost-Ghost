@@ -9,7 +9,7 @@ import metrics from '@tryghost/metrics';
 import notify from './notify';
 import { errify } from '#support/errors';
 import { flushLogsAndMetrics } from '../shared/flush';
-import moment from 'moment';
+import { Duration } from 'luxon';
 import stoppable from 'stoppable';
 import type { Promisable } from 'type-fest';
 import type * as express from 'express';
@@ -26,6 +26,54 @@ type ServerConfig = {
 type StoppableHttpServer = http.Server & stoppable.WithStop;
 
 const debug = createDebug('server');
+
+/**
+ * Reproduces the English, suffix-free output of moment's `duration.humanize()` with
+ * moment's default thresholds, which Luxon does not provide.
+ */
+function humanizeSeconds(totalSeconds: number): string {
+  const duration = Duration.fromMillis(totalSeconds * 1000);
+  const seconds = Math.round(duration.as('seconds'));
+  const minutes = Math.round(duration.as('minutes'));
+  const hours = Math.round(duration.as('hours'));
+  const exactDays = duration.as('days');
+  const days = Math.round(exactDays);
+  // moment's calendar: 4800 months per 146097 days, 12 months per year
+  const months = Math.round((exactDays * 4800) / 146097);
+  const years = Math.round((exactDays * 4800) / 146097 / 12);
+
+  if (seconds <= 44) {
+    return 'a few seconds';
+  }
+  if (minutes <= 1) {
+    return 'a minute';
+  }
+  if (minutes < 45) {
+    return `${minutes} minutes`;
+  }
+  if (hours <= 1) {
+    return 'an hour';
+  }
+  if (hours < 22) {
+    return `${hours} hours`;
+  }
+  if (days <= 1) {
+    return 'a day';
+  }
+  if (days < 26) {
+    return `${days} days`;
+  }
+  if (months <= 1) {
+    return 'a month';
+  }
+  if (months < 11) {
+    return `${months} months`;
+  }
+  if (years <= 1) {
+    return 'a year';
+  }
+  return `${years} years`;
+}
 
 const messages = {
   ghostIsRunning: 'Ghost is running...',
@@ -337,10 +385,7 @@ export class GhostServer {
     }
 
     // Always output uptime
-    logging.warn(
-      tpl(messages.ghostWasRunningFor),
-      moment.duration(process.uptime(), 'seconds').humanize(),
-    );
+    logging.warn(tpl(messages.ghostWasRunningFor), humanizeSeconds(process.uptime()));
   }
 
   /**
