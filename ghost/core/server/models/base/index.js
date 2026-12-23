@@ -6,7 +6,7 @@
 // accesses the models directly.
 
 // All other parts of Ghost, including the frontend & admin UI are only allowed to access data via the API.
-const {DateTime} = require('luxon');
+const { DateTime } = require('luxon');
 const schema = require('../../data/schema');
 
 const ghostBookshelf = require('./bookshelf');
@@ -28,26 +28,28 @@ function toDateTime(value) {
   }
 
   if (value instanceof Date) {
-    return DateTime.fromJSDate(value, {zone: 'UTC'});
+    return DateTime.fromJSDate(value, { zone: 'UTC' });
   }
 
   if (typeof value === 'number') {
-    return Number.isFinite(value) ? DateTime.fromMillis(value, {zone: 'UTC'}) : DateTime.invalid('non-finite date value');
+    return Number.isFinite(value)
+      ? DateTime.fromMillis(value, { zone: 'UTC' })
+      : DateTime.invalid('non-finite date value');
   }
 
   if (typeof value === 'string') {
-    const fromIso = DateTime.fromISO(value, {zone: 'UTC'});
+    const fromIso = DateTime.fromISO(value, { zone: 'UTC' });
     if (fromIso.isValid) {
       return fromIso;
     }
 
-    const fromSql = DateTime.fromSQL(value, {zone: 'UTC'});
+    const fromSql = DateTime.fromSQL(value, { zone: 'UTC' });
     if (fromSql.isValid) {
       return fromSql;
     }
   }
 
-  return DateTime.fromJSDate(new Date(value), {zone: 'UTC'});
+  return DateTime.fromJSDate(new Date(value), { zone: 'UTC' });
 }
 
 // Cache an instance of the base model prototype
@@ -84,7 +86,11 @@ ghostBookshelf.Model = ghostBookshelf.Model.extend(
     },
 
     hasDateChanged: function (attr) {
-      return toDateTime(this.get(attr)).diff(toDateTime(this.previous(attr))).toMillis() !== 0;
+      return (
+        toDateTime(this.get(attr))
+          .diff(toDateTime(this.previous(attr)))
+          .toMillis() !== 0
+      );
     },
 
     wasChanged() {
