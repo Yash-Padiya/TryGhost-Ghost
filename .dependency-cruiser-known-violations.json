@@ -761,11 +761,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/posts/post-scheduling.js",
-    "to": "moment"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/posts/posts-exporter.js",
     "to": "@tryghost/logging"
   },
