@@ -18,34 +18,34 @@ const messages = {
 const createFrame = hbs.handlebars.createFrame;
 
 /**
- * Formats a post's published_at as 'YYYY-MM-DD HH:mm:ss' in the default zone
- * (UTC, set by luxon.Settings.defaultZone in server/overrides.js).
- * Mirrors the previous moment(value).format(...) behaviour, including its
- * 'Invalid date' output for unparseable values and 'now' for undefined.
+ * Parses published_at into a Luxon DateTime in the default zone (UTC, set by
+ * luxon.Settings.defaultZone in server/overrides.js). Mirrors moment(value).
+ * @param {Date|number|string|null|undefined} value
+ * @returns {DateTime}
+ */
+const toDateTime = function toDateTime(value) {
+  if (value === undefined) {
+    return DateTime.now();
+  }
+  if (typeof value === 'string') {
+    // Same fallback order as moment: ISO, then SQL, then native Date parsing.
+    return [DateTime.fromISO(value), DateTime.fromSQL(value), DateTime.fromJSDate(new Date(value))]
+      .find((candidate) => candidate.isValid) ?? DateTime.invalid('unsupported value');
+  }
+  if (value instanceof Date || typeof value === 'number') {
+    return DateTime.fromJSDate(new Date(value));
+  }
+  return DateTime.invalid('unsupported value');
+};
+
+/**
+ * Formats published_at as 'YYYY-MM-DD HH:mm:ss' (the previous moment(value).format output),
+ * including 'Invalid date' for unparseable values.
  * @param {Date|number|string|null|undefined} value
  * @returns {string}
  */
 const formatPublishedAt = function formatPublishedAt(value) {
-  let dateTime;
-
-  if (value === undefined) {
-    dateTime = DateTime.now();
-  } else if (value instanceof Date) {
-    dateTime = DateTime.fromJSDate(value);
-  } else if (typeof value === 'number') {
-    dateTime = DateTime.fromMillis(value);
-  } else if (typeof value === 'string') {
-    dateTime = DateTime.fromISO(value);
-    if (!dateTime.isValid) {
-      dateTime = DateTime.fromSQL(value);
-    }
-    if (!dateTime.isValid) {
-      dateTime = DateTime.fromJSDate(new Date(value));
-    }
-  } else {
-    dateTime = DateTime.invalid('unsupported value');
-  }
-
+  const dateTime = toDateTime(value);
   return dateTime.isValid ? dateTime.toFormat('yyyy-MM-dd HH:mm:ss') : 'Invalid date';
 };
 
