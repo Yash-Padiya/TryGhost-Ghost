@@ -21,7 +21,9 @@ const toDateTime = (date) => {
 };
 
 const format = (date) => {
-  const iso = toDateTime(date).setZone(settingsCache.get('timezone')).toISO({ includeOffset: true });
+  const iso = toDateTime(date)
+    .setZone(settingsCache.get('timezone'))
+    .toISO({ includeOffset: true });
 
   // Luxon writes UTC as 'Z'; moment's toISOString(true) always writes an offset.
   return iso === null ? null : iso.replace(/Z$/, '+00:00');
