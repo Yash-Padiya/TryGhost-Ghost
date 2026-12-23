@@ -1,6 +1,6 @@
 // NOTE: We must not cache references to membersService.api
 // as it is a getter and may change during runtime.
-const moment = require('moment-timezone');
+const { DateTime } = require('luxon');
 const errors = require('@tryghost/errors');
 const logging = require('@tryghost/logging');
 const labs = require('../../../shared/labs');
@@ -66,6 +66,10 @@ const segmentsWhileEnabled = (filter) => {
 };
 
 const memberFilterTransforms = [neverWithheld, segmentsWhileEnabled];
+
+// Aggregate rows carry `DATE(created_at)`: a Date on MySQL, a 'YYYY-MM-DD' string on SQLite.
+// Both are read as UTC, the zone Ghost sets for luxon (ghost/core/server/overrides.js).
+const formatDay = (value) => DateTime.fromJSDate(new Date(value), { zone: 'UTC' }).toFormat('yyyy-MM-dd');
 
 /** @type {import('@tryghost/api-framework').Controller} */
 const controller = {
@@ -459,7 +463,7 @@ const controller = {
         data: memberStats.map((d) => {
           const { paid, free, comped, gift } = d;
           return {
-            date: moment(d.date).format('YYYY-MM-DD'),
+            date: formatDay(d.date),
             paid,
             free,
             comped,
@@ -486,7 +490,7 @@ const controller = {
             return Object.assign(
               {},
               {
-                date: moment(d.date).format('YYYY-MM-DD'),
+                date: formatDay(d.date),
                 value: d.mrr,
               },
             );
