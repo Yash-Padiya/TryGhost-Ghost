@@ -1,6 +1,5 @@
 const tpl = require('@tryghost/tpl');
 const errors = require('@tryghost/errors');
-const moment = require('moment-timezone');
 const { builder: f, narrow, refine } = require('../../lib/filters');
 
 const messages = {
@@ -103,7 +102,7 @@ function getSafeWriteOptions(options = {}) {
 
 // Timestamps written by this service all come from this one function.
 function now() {
-  return moment().toDate();
+  return new Date();
 }
 
 class CommentsService {
