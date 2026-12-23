@@ -385,10 +385,7 @@ export class GhostServer {
     }
 
     // Always output uptime
-    logging.warn(
-      tpl(messages.ghostWasRunningFor),
-      humanizeSeconds(process.uptime()),
-    );
+    logging.warn(tpl(messages.ghostWasRunningFor), humanizeSeconds(process.uptime()));
   }
 
   /**
