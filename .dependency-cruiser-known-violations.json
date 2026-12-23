@@ -676,11 +676,6 @@
   },
   {
     "rule": "service-dependencies",
-    "from": "ghost/core/server/services/milestones/slack-notifications/slack-notifications.js",
-    "to": "moment"
-  },
-  {
-    "rule": "service-dependencies",
     "from": "ghost/core/server/services/notifications/notifications.js",
     "to": "moment-timezone"
   },

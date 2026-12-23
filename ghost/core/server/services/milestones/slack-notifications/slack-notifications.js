@@ -2,7 +2,8 @@ const validator = require('@tryghost/validator');
 const errors = require('@tryghost/errors');
 const externalRequest = require('../../../lib/request-external');
 const ghostVersion = require('@tryghost/version');
-const moment = require('moment');
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
  * @typedef {URL} webhookUrl
@@ -210,7 +211,14 @@ class SlackNotifications {
    * @returns {string}
    */
   #getFormattedDate(date) {
-    return moment(date).format('D MMM YYYY');
+    const parsed = new Date(date);
+    if (Number.isNaN(parsed.getTime())) {
+      return 'Invalid date';
+    }
+
+    // Ghost runs in UTC, so calendar fields are read in UTC.
+    const year = String(parsed.getUTCFullYear()).padStart(4, '0');
+    return `${parsed.getUTCDate()} ${MONTH_NAMES[parsed.getUTCMonth()]} ${year}`;
   }
 }
 
